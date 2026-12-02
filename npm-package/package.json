@@ -1,8 +1,9 @@
 {
-  "name": "goatcode-cli",
-  "version": "3.5.0",
-  "description": "Every provider. One terminal. Agentic coding CLI with MCP, skills and plugins.",
+  "name": "ibex-cli",
+  "version": "3.6.0",
+  "description": "ibex — Minimal autonomous AI coding agent for the terminal & web. 180+ providers, native Rust core, Monaco IDE, MCP & plugins.",
   "keywords": [
+    "ibex",
     "cli",
     "ai",
     "coding-agent",
@@ -14,24 +15,26 @@
     "openai",
     "gemini",
     "copilot",
+    "rust",
     "developer-tools",
-    "skills",
-    "automation"
+    "skills"
   ],
   "license": "MIT",
-  "author": "Arhan (Goated)",
-  "homepage": "https://github.com/Arhan-w/GoatCode#readme",
+  "author": "Arhan",
+  "homepage": "https://github.com/Arhan-w/ibex#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Arhan-w/GoatCode.git"
+    "url": "git+https://github.com/Arhan-w/ibex.git"
   },
   "bugs": {
-    "url": "https://github.com/Arhan-w/GoatCode/issues"
+    "url": "https://github.com/Arhan-w/ibex/issues"
   },
   "bin": {
+    "ibex": "bin/ibex.js",
     "goat": "bin/goat.js"
   },
   "files": [
+    "bin/ibex.js",
     "bin/goat.js",
     "scripts/install-binary.js",
     "README.md"
@@ -50,6 +53,6 @@
   ],
   "scripts": {
     "postinstall": "node scripts/install-binary.js",
-    "test": "node bin/goat.js --version"
+    "test": "node bin/ibex.js --version"
   }
 }

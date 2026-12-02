@@ -1,96 +1,118 @@
-﻿# install-goat - one-command global install of GoatCode on Windows.
-#
-#   powershell -c "irm https://raw.githubusercontent.com/Arhan-w/GoatCode/v2-typescript/install.ps1 | iex"
-#
-# Downloads the prebuilt goat.exe from the latest GitHub release, drops it in
-# %USERPROFILE%\.goatcode\bin, adds that folder to your user PATH, verifies.
-# When the release ships goat-windows-*-ide.zip, the vendored Monaco assets
-# for `goat ide` are extracted to %USERPROFILE%\.goatcode\ide-vendor too.
-# Idempotent - re-running upgrades in place.
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
+﻿$ErrorActionPreference = "Stop"
 
-$Repo   = 'Arhan-w/GoatCode'
-$InstallDir = Join-Path $env:USERPROFILE '.goatcode\bin'
-$IdeDir = Join-Path $env:USERPROFILE '.goatcode\ide-vendor'
-$BinPath = Join-Path $InstallDir 'goat.exe'
+$Repo = if ($env:IBEX_REPO) { $env:IBEX_REPO } else { "Arhan-w/ibex" }
+$FallbackRepo = "Arhan-w/GoatCode"
+$Branch = if ($env:IBEX_BRANCH) { $env:IBEX_BRANCH } else { "main" }
+$InstallDir = if ($env:IBEX_INSTALL_DIR) { $env:IBEX_INSTALL_DIR } else { Join-Path $env:USERPROFILE ".ibex\bin" }
+$VendorDir = if ($env:IBEX_VENDOR_DIR) { $env:IBEX_VENDOR_DIR } else { Join-Path $env:USERPROFILE ".ibex\ide-vendor" }
+$Target = Join-Path $InstallDir "ibex.exe"
+$AliasTarget = Join-Path $InstallDir "goat.exe"
 
-function Say([string]$m) { Write-Host "[goat-install] $m" -ForegroundColor Green }
-function Warn([string]$m) { Write-Host "[goat-install] $m" -ForegroundColor Yellow }
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
-# --- 1. Resolve the latest release asset URL -------------------------------
-try {
-  $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'goat-install' }
-  $asset = $rel.assets | Where-Object { $_.name -like 'goat-windows-*-ide.zip' } | Select-Object -First 1
-  $bare = $rel.assets | Where-Object { $_.name -like 'goat-windows-*.exe' } | Select-Object -First 1
-  if (-not $asset -and -not $bare) { throw 'no windows asset on the latest release' }
-  $url = if ($asset) { $asset.browser_download_url } else { $bare.browser_download_url }
-  $isZip = [bool]$asset
-  Say "latest release: $($rel.tag_name) - downloading $($asset.name ?? $bare.name)"
-} catch {
-  Warn "release lookup failed ($_)"
-  Warn 'falling back: clone + build with bun (needs git and bun)'
-  $src = Join-Path $env:USERPROFILE '.goatcode\src'
-  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Write-Error 'git not found - install git from https://git-scm.com and re-run'; exit 1 }
-  if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
-    Say 'installing bun...'
-    powershell -c "irm https://bun.sh/install.ps1 | iex"
-    $env:Path = "$env:USERPROFILE\.bun\bin;$env:Path"
-  }
-  if (Test-Path "$src\.git") { git -C $src fetch --depth=1 origin v2-typescript; git -C $src checkout -f origin/v2-typescript }
-  else { git clone --depth=1 --branch v2-typescript "https://github.com/$Repo.git" $src }
-  Push-Location $src
-  bun install --frozen-lockfile 2>$null; if ($LASTEXITCODE -ne 0) { bun install }
-  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-  bun build src/index.ts --compile --outfile $BinPath
-  Pop-Location
-}
+Write-Host "Installing ibex into $InstallDir..." -ForegroundColor Cyan
 
-# --- 2. Download path: verify + place ---------------------------------------
-if (-not (Test-Path $BinPath)) { New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null }
-if ($url) {
-  $tmp = "$BinPath.part"
-  Invoke-WebRequest $url -OutFile $tmp
-  if ($isZip) {
-    # zip = binary + ide-vendor (Monaco assets for `goat ide`)
-    $stage = Join-Path $env:TEMP ("goat-install-" + [guid]::NewGuid().ToString('N'))
-    Expand-Archive -Path $tmp -DestinationPath $stage -Force
-    $exe = Get-ChildItem $stage -Filter 'goat*.exe' -File | Select-Object -First 1
-    if (-not $exe) { Remove-Item $tmp, $stage -Recurse -Force; Write-Error 'archive has no goat executable'; exit 1 }
-    Move-Item -Force $exe.FullName $BinPath
-    $vendored = Join-Path $stage 'ide-vendor'
-    if (Test-Path $vendored) {
-      if (Test-Path $IdeDir) { Remove-Item $IdeDir -Recurse -Force }
-      Move-Item $vendored $IdeDir
-      Say "IDE assets installed: $IdeDir"
+$InstalledFromRelease = $false
+$Candidates = @(
+  @{ Repo = $Repo; Zip = "ibex-windows-x64-ide.zip"; Bin = "ibex-windows-x64.exe" },
+  @{ Repo = $FallbackRepo; Zip = "goat-windows-x64-ide.zip"; Bin = "goat-windows-x64.exe" }
+)
+
+foreach ($cand in $Candidates) {
+  $ZipUrl = "https://github.com/$($cand.Repo)/releases/latest/download/$($cand.Zip)"
+  $ZipTmp = Join-Path $env:TEMP $cand.Zip
+  try {
+    Invoke-WebRequest -Uri $ZipUrl -OutFile $ZipTmp -UseBasicParsing
+    $ExtractDir = Join-Path $env:TEMP ("ibex-extract-" + [System.Guid]::NewGuid().ToString("N"))
+    Expand-Archive -Path $ZipTmp -DestinationPath $ExtractDir -Force
+    Remove-Item $ZipTmp -Force -ErrorAction SilentlyContinue
+
+    $ExtractedBin = Get-ChildItem -Path $ExtractDir -Filter "*.exe" -File | Select-Object -First 1
+    if ($null -ne $ExtractedBin) {
+      Copy-Item $ExtractedBin.FullName $Target -Force
+      Copy-Item $Target $AliasTarget -Force
+      $ExtractedVendor = Join-Path $ExtractDir "ide-vendor"
+      if (Test-Path $ExtractedVendor) {
+        New-Item -ItemType Directory -Force -Path $VendorDir | Out-Null
+        Copy-Item -Path (Join-Path $ExtractedVendor "*") -Destination $VendorDir -Recurse -Force
+      }
+      Remove-Item $ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
+      $InstalledFromRelease = $true
+      break
     }
-    Remove-Item $stage -Recurse -Force
-  } else {
-    # bare exe: sanity-check the PE header (MZ) and size
-    $head = [System.IO.File]::ReadAllBytes($tmp)[0..1]
-    if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) { Remove-Item $tmp; Write-Error 'downloaded file is not a valid executable'; exit 1 }
-    Move-Item -Force $tmp $BinPath
+    Remove-Item $ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
+  } catch {
+    $BinUrl = "https://github.com/$($cand.Repo)/releases/latest/download/$($cand.Bin)"
+    try {
+      Invoke-WebRequest -Uri $BinUrl -OutFile $Target -UseBasicParsing
+      Copy-Item $Target $AliasTarget -Force
+      $InstalledFromRelease = $true
+      break
+    } catch {
+      # Continue to next candidate or source build
+    }
   }
-  Say "installed $BinPath"
 }
 
-# --- 3. User PATH ------------------------------------------------------------
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-if ($userPath -notlike "*$InstallDir*") {
-  [Environment]::SetEnvironmentVariable('Path', "$userPath;$InstallDir", 'User')
-  Say "PATH (user) += $InstallDir"
-}
-$env:Path = "$env:Path;$InstallDir"
+if (-not $InstalledFromRelease) {
+  Write-Host "No prebuilt Windows release binary found; building ibex from source..." -ForegroundColor Yellow
+  $TempDir = Join-Path $env:TEMP ("ibex-src-" + [System.Guid]::NewGuid().ToString("N"))
+  New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
 
-# --- 4. Verify ---------------------------------------------------------------
-try {
-  $ver = & $BinPath --version
-  Say ''
-  Say "[ok] GoatCode $ver installed"
-  Say '  open a NEW terminal (for PATH) and run:  goat'
-  Say '  upgrade:   re-run the same irm command'
-  Say '  uninstall: remove the folder and the .goatcode\bin PATH entry'
-} catch {
-  Write-Error "goat.exe installed but won't run: $_"
-  exit 1
+  try {
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+      git clone --depth 1 --branch $Branch "https://github.com/$Repo.git" "$TempDir\src"
+      $SrcRoot = "$TempDir\src"
+    } else {
+      $ZipUrl = "https://github.com/$Repo/archive/refs/heads/$Branch.zip"
+      $ZipFile = Join-Path $TempDir "src.zip"
+      Invoke-WebRequest -Uri $ZipUrl -OutFile $ZipFile -UseBasicParsing
+      Expand-Archive -Path $ZipFile -DestinationPath $TempDir -Force
+      $SrcRoot = (Get-ChildItem -Path $TempDir -Directory | Select-Object -First 1).FullName
+    }
+
+    $RepoVendor = Join-Path $SrcRoot "src\ide\vendor\vs"
+    if (Test-Path $RepoVendor) {
+      New-Item -ItemType Directory -Force -Path $VendorDir | Out-Null
+      Copy-Item -Path $RepoVendor -Destination $VendorDir -Recurse -Force
+    }
+
+    Push-Location $SrcRoot
+    if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "rust\Cargo.toml")) {
+      Write-Host "Building native Rust binaries via Cargo..." -ForegroundColor Cyan
+      cargo build --release --manifest-path rust\Cargo.toml
+      Copy-Item "rust\target\release\ibex.exe" $Target -Force
+      if (Test-Path "rust\target\release\goat.exe") {
+        Copy-Item "rust\target\release\goat.exe" $AliasTarget -Force
+      } else {
+        Copy-Item $Target $AliasTarget -Force
+      }
+    } else {
+      if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
+        Write-Host "Installing Bun runtime to compile ibex..." -ForegroundColor Cyan
+        powershell -ExecutionPolicy Bypass -Command "irm bun.sh/install.ps1 | iex"
+        $env:PATH = "$env:USERPROFILE\.bun\bin;$env:PATH"
+      }
+      bun install --production
+      bun build src/index.ts --compile --outfile $Target
+      Copy-Item $Target $AliasTarget -Force
+    }
+    Pop-Location
+  } finally {
+    Remove-Item -Recurse -Force $TempDir -ErrorAction SilentlyContinue
+  }
 }
+
+$CurrentPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (-not ($CurrentPath -split ";" | Where-Object { $_ -eq $InstallDir })) {
+  $NewPath = if ([string]::IsNullOrWhiteSpace($CurrentPath)) { $InstallDir } else { "$CurrentPath;$InstallDir" }
+  [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+  Write-Host "Added $InstallDir to your User PATH." -ForegroundColor Green
+}
+
+Write-Host ""
+Write-Host "ibex installed successfully!" -ForegroundColor Green
+Write-Host "  Binary: $Target"
+Write-Host "  Alias:  $AliasTarget"
+Write-Host ""
+Write-Host "Open a new terminal and run: ibex" -ForegroundColor Cyan

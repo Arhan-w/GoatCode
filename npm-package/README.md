@@ -1,52 +1,50 @@
 <div align="center">
 
-# GoatCode v3.5.0
-### The AI Coding Agent + IDE for the Terminal
+# ibex v3.6.0
+### Minimalist Agentic Coding CLI & Web IDE (Rust + TypeScript)
 
-[![CI](https://github.com/Arhan-w/GoatCode/actions/workflows/ci.yml/badge.svg)](https://github.com/Arhan-w/GoatCode/actions)
-[![Release](https://img.shields.io/github/v/release/Arhan-w/GoatCode?color=a855f7&label=v3.5.0)](https://github.com/Arhan-w/GoatCode/releases)
+[![CI](https://github.com/Arhan-w/ibex/actions/workflows/ci.yml/badge.svg)](https://github.com/Arhan-w/ibex/actions)
+[![Release](https://img.shields.io/github/v/release/Arhan-w/ibex?color=a855f7&label=v3.6.0)](https://github.com/Arhan-w/ibex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-*Every provider. A built-in Monaco IDE. Multi-repo workspaces. Code intelligence. Custom subagents. P2P collaboration.*
+*Every provider. Built-in Monaco IDE. Multi-repo workspaces. Code intelligence. Custom subagents. P2P collaboration.*
 
-[**Quick Start**](#installation) · [**IDE**](#goatcode-ide) · [**Architecture**](#architecture) · [**Commands**](#slash-commands) · [**Docs**](https://github.com/Arhan-w/GoatCode/tree/v2-typescript/docs)
+[**Install**](#installation) · [**Quick Start**](#quick-start) · [**IDE**](#ibex-ide)
 
 </div>
 
 ---
 
-## What is GoatCode?
-
-A professional coding agent that lives in your terminal — and now in a full web IDE. Powered by Bun and TypeScript, GoatCode combines **180+ LLM providers** (with intelligent failover chains and Anthropic prompt caching) with:
-
-1. **Built-in Web IDE (`goat ide`)** — a Monaco-based IDE (the VS Code engine, MIT, vendored offline) with the same agent embedded: file explorer, tabs, live-streaming tool output, clickable permission cards, plan todos.
-2. **Multi-Repo Workspaces** — mount multiple repositories simultaneously, run cross-repo searches (`/find`, `/index`), per-repo sandboxes.
-3. **Code Intelligence Graph** — zero-config tree-sitter parser with WASM fallback (TS, JS, Python, Go, SQL, Rust…), incremental indexing, TF-IDF ranked symbol lookup, **hybrid semantic search** with local ONNX embeddings.
-4. **Custom Subagents** — define agent personas as markdown (`~/.goatcode/agents/*.md`) with tool allowlists and model overrides; the main agent picks them automatically.
-5. **Atomic Multi-Edit** — the `multiedit` tool applies ordered replacement hunks to one file all-or-nothing; a failed hunk writes nothing, one undo reverts everything.
-6. **P2P Collaboration** — end-to-end encrypted WebSocket relay with Lamport sequencing, invite codes, turn tokens, live peer sync.
-7. **Agent-as-a-Service** — JSON-RPC 2.0 over HTTP/WebSocket with constant-time token auth and remote agent mounting.
-8. **Signed Plugin Marketplace** — ed25519-verified plugins with tar extraction guards and process sandboxing.
-9. **Goated-Flash-Free** — zero-config built-in free tier: with no API key, GoatCode auto-boots an embedded free inference engine.
-10. **Circuit-Breaker Failover** — automatic mid-stream provider switching with per-provider health tracking.
-11. **Live Tool Streaming** — bash/build output streams into the UI in real time (`ctrl+j` for the full transcript in the TUI).
-12. **Crash Recovery** — append-only atomic session persistence; resume interrupted work via `/recover`.
-
----
-
 ## Installation
 
+### npm / Bun
 ```bash
-npm install -g goatcode-cli
+npm install -g git+https://github.com/Arhan-w/ibex.git
+# or once published to npm:
+npm install -g ibex-cli
 ```
 
-Or run without installing:
-
+### Shell / PowerShell
 ```bash
-npx goatcode-cli
+# macOS / Linux / Git Bash
+curl -fsSL https://raw.githubusercontent.com/Arhan-w/ibex/main/install.sh | bash
+```
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/Arhan-w/ibex/main/install.ps1 | iex
 ```
 
-Precompiled binaries (including IDE bundles) for Windows/Linux/macOS on the [Releases page](https://github.com/Arhan-w/GoatCode/releases).
+### Cargo (Rust)
+```bash
+cargo install --git https://github.com/Arhan-w/ibex
+```
+
+### Homebrew (macOS / Linux)
+```bash
+brew install --HEAD https://raw.githubusercontent.com/Arhan-w/ibex/main/Formula/ibex.rb
+```
+
+Exposes both `ibex` and `goat` commands. Precompiled binaries for Windows/Linux/macOS are on the [Releases page](https://github.com/Arhan-w/ibex/releases).
 
 ---
 
@@ -81,10 +79,10 @@ Precompiled binaries (including IDE bundles) for Windows/Linux/macOS on the [Rel
 
 ---
 
-## GoatCode IDE
+## Ibex IDE
 
 ```bash
-goat ide          # opens http://127.0.0.1:<port>/?token=...
+ibex ide          # opens http://127.0.0.1:<port>/?token=...
 ```
 
 - **Editor** — Monaco with the noir theme, tabs, dirty markers, Ctrl+S save, TypeScript/JSON/HTML/CSS language services, 90+ language modes

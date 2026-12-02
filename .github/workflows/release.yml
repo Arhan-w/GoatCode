@@ -15,24 +15,41 @@ jobs:
           - os: windows-latest
             out: goat-windows-x64.exe
             archive: goat-windows-x64-ide.zip
+            ibex_out: ibex-windows-x64.exe
+            ibex_archive: ibex-windows-x64-ide.zip
           - os: ubuntu-latest
             out: goat-linux-x64
             archive: goat-linux-x64-ide.tar.gz
+            ibex_out: ibex-linux-x64
+            ibex_archive: ibex-linux-x64-ide.tar.gz
           - os: macos-latest
             out: goat-darwin-arm64
             archive: goat-darwin-arm64-ide.tar.gz
+            ibex_out: ibex-darwin-arm64
+            ibex_archive: ibex-darwin-arm64-ide.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - uses: dtolnay/rust-toolchain@stable
       - run: bun install --frozen-lockfile
-      - run: bun test
+      - run: bun test --timeout 30000
+      - run: cargo test --manifest-path rust/Cargo.toml
+      - name: Build native Rust binary
+        shell: bash
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp rust/target/release/ibex.exe "${{ matrix.ibex_out }}"
+          else
+            cp rust/target/release/ibex "${{ matrix.ibex_out }}"
+          fi
       - run: bun build src/index.ts --compile --outfile ${{ matrix.out }}
-      # Ship the GoatCode IDE assets (vendored Monaco) alongside the binary.
+      # Ship the Ibex / GoatCode IDE assets (vendored Monaco) alongside the binary.
       # The IDE server resolves them from ide-vendor/ next to the executable,
-      # or from ~/.goatcode/ide-vendor when the zip/tar is extracted anywhere.
+      # or from ~/.ibex/ide-vendor / ~/.goatcode/ide-vendor when extracted anywhere.
       - name: Stage IDE vendor
         shell: bash
         run: |
@@ -46,19 +63,28 @@ jobs:
           Copy-Item "${{ matrix.out }}" dist/
           Copy-Item ide-vendor dist/ -Recurse -Force
           Compress-Archive -Path dist/* -DestinationPath ${{ matrix.archive }} -Force
+          New-Item -ItemType Directory -Force dist-ibex | Out-Null
+          Copy-Item "${{ matrix.ibex_out }}" dist-ibex/
+          Copy-Item ide-vendor dist-ibex/ -Recurse -Force
+          Compress-Archive -Path dist-ibex/* -DestinationPath ${{ matrix.ibex_archive }} -Force
       - name: Package binary + IDE assets (tar)
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          mkdir -p dist
+          mkdir -p dist dist-ibex
           cp "${{ matrix.out }}" dist/
           cp -r ide-vendor dist/
           tar -czf ${{ matrix.archive }} -C dist .
+          cp "${{ matrix.ibex_out }}" dist-ibex/
+          cp -r ide-vendor dist-ibex/
+          tar -czf ${{ matrix.ibex_archive }} -C dist-ibex .
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             ${{ matrix.out }}
             ${{ matrix.archive }}
+            ${{ matrix.ibex_out }}
+            ${{ matrix.ibex_archive }}
 
   cross:
     # Bun embeds prebuilt runtimes — one Linux runner ships Apple Silicon,

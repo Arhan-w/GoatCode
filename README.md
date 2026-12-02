@@ -73,29 +73,56 @@ Most terminal coding agents force you into a single vendor, wrap only OpenAI-com
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Install & Quick Start
 
-### Option 1 — Build / Install the Native Rust Binary (Recommended)
+### Option 1 — Global Install via npm / Bun / pnpm
+
+```bash
+# Install directly from GitHub (works immediately, exposes `ibex` + `goat`)
+npm install -g git+https://github.com/Arhan-w/ibex.git
+
+# Or via Bun
+bun install -g git+https://github.com/Arhan-w/ibex.git
+
+# Once published to npm
+npm install -g ibex-cli
+```
+
+### Option 2 — One-Line Shell / PowerShell Installer
+
+```bash
+# macOS / Linux / Git Bash
+curl -fsSL https://raw.githubusercontent.com/Arhan-w/ibex/main/install.sh | bash
+```
+
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/Arhan-w/ibex/main/install.ps1 | iex
+```
+
+### Option 3 — Cargo (Native Rust Binary)
+
+```bash
+cargo install --git https://github.com/Arhan-w/ibex
+```
+
+### Option 4 — Homebrew (macOS / Linux)
+
+```bash
+brew install --HEAD https://raw.githubusercontent.com/Arhan-w/ibex/main/Formula/ibex.rb
+```
+
+### Option 5 — Build From Source
 
 ```bash
 git clone https://github.com/Arhan-w/ibex.git
 cd ibex
 
-# Build optimized native binaries (`ibex` + `goat` compatibility alias)
+# Build optimized native Rust binaries (`ibex` + `goat` compatibility alias)
 cargo build --release --manifest-path rust/Cargo.toml
 
 # Run immediately (works with built-in free tier or your own key)
 ./rust/target/release/ibex
-```
-
-### Option 2 — Install via npm / Bun
-
-```bash
-# Global install
-npm install -g goatcode-cli
-
-# Or run directly without installing
-npx goatcode-cli
 ```
 
 ### Connect Any Provider (or run zero-config)

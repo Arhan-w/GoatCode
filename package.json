@@ -1,13 +1,18 @@
 {
-  "name": "goatcode-cli",
-  "version": "3.5.0",
-  "description": "Every provider. One terminal. Agentic coding CLI with MCP, skills and plugins.",
+  "name": "ibex-cli",
+  "version": "3.6.0",
+  "description": "ibex — Minimal autonomous AI coding agent for the terminal & web. 180+ providers, Rust + TypeScript, Monaco IDE, MCP & plugins.",
   "bin": {
+    "ibex": "npm-package/bin/ibex.js",
     "goat": "npm-package/bin/goat.js"
   },
   "files": [
+    "npm-package/bin/ibex.js",
     "npm-package/bin/goat.js",
     "npm-package/scripts/install-binary.js",
+    "src/",
+    "package.json",
+    "tsconfig.json",
     "README.md",
     "LICENSE"
   ],
@@ -16,21 +21,27 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Arhan-w/GoatCode.git"
+    "url": "git+https://github.com/Arhan-w/ibex.git"
+  },
+  "homepage": "https://github.com/Arhan-w/ibex#readme",
+  "bugs": {
+    "url": "https://github.com/Arhan-w/ibex/issues"
   },
   "keywords": [
+    "ibex",
     "cli",
     "ai",
     "coding-agent",
     "agent",
     "terminal",
     "mcp",
+    "rust",
     "bun",
     "llm"
   ],
   "scripts": {
     "postinstall": "node ./npm-package/scripts/install-binary.js",
-    "test": "node ./npm-package/bin/goat.js --version"
+    "test": "bun test --timeout 30000"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",
