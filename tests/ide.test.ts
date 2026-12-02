@@ -124,6 +124,19 @@ describe("goat ide", () => {
       expect(w.ok).toBe(true);
       expect(readFileSync(join(root, "made-by-ide.txt"), "utf8")).toBe("written");
 
+      // workspace search + git + exec endpoints
+      const sr = await (await fetch(`${base}/api/search?token=${token}&q=written`)).json();
+      expect(sr.hits.some((h: any) => h.path === "made-by-ide.txt")).toBe(true);
+      const gr = await fetch(`${base}/api/git?token=${token}`);
+      expect(gr.status).toBe(200);
+      const ex = await (await fetch(base + "/api/exec", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goat-token": token },
+        body: JSON.stringify({ command: "echo ide-exec-ok" }),
+      })).json();
+      expect(ex.ok).toBe(true);
+      expect(ex.output).toContain("ide-exec-ok");
+
       // SSE: ONE continuous reader (abandoned reads drop chunks)
       const sse = await fetch(`${base}/api/events?token=${token}`);
       expect(sse.headers.get("content-type")).toContain("text/event-stream");

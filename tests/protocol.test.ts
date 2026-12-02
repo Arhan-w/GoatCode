@@ -165,10 +165,13 @@ describe("serve (real HTTP, 127.0.0.1 ephemeral)", () => {
       expect(j.result.text).toContain("remote answer 42");
       expect(typeof j.result.session_id).toBe("string");
       expect(j.result.usage.input_tokens).toBeGreaterThan(0);
-      // cwd escape rejected
+      // cwd escape rejected (both Windows drive and POSIX parent escape)
       const esc = await rpc(handle.port, "tk", JSON.stringify({ jsonrpc: "2.0", id: 4, method: "agent.run", params: { prompt: "x", cwd: "C:\\Windows" } }));
       const ej: any = await esc.json();
       expect(ej.error?.message ?? "").toContain("cwd outside allowed roots");
+      const esc2 = await rpc(handle.port, "tk", JSON.stringify({ jsonrpc: "2.0", id: 5, method: "agent.run", params: { prompt: "x", cwd: "../outside" } }));
+      const ej2: any = await esc2.json();
+      expect(ej2.error?.message ?? "").toContain("cwd outside allowed roots");
     } finally { handle.close(); stub.close(); }
   }, 60000);
 

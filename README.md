@@ -8,12 +8,12 @@
 <p><em>Formerly GoatCode · Minimal, blazing-fast autonomous AI coding agent for the terminal &amp; web</em></p>
 
 <p>
-  <a href="https://github.com/Arhan-w/GoatCode/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Arhan-w/GoatCode/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI&color=a855f7" alt="CI/CD" /></a>
+  <a href="https://github.com/Arhan-w/ibex/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Arhan-w/ibex/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI&color=a855f7" alt="CI/CD" /></a>
   <a href="rust/Cargo.toml"><img src="https://img.shields.io/badge/Rust-Native_Core-a855f7?style=for-the-badge&logo=rust&logoColor=white" alt="Rust Core" /></a>
   <a href="https://www.npmjs.com/package/goatcode-cli"><img src="https://img.shields.io/npm/v/goatcode-cli?style=for-the-badge&logo=npm&logoColor=white&color=6366f1" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/goatcode-cli"><img src="https://img.shields.io/npm/dm/goatcode-cli?style=for-the-badge&color=4ade80" alt="npm downloads" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" alt="License: MIT" /></a>
-  <a href="https://github.com/Arhan-w/GoatCode"><img src="https://img.shields.io/github/stars/Arhan-w/GoatCode?style=for-the-badge&color=facc15" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Arhan-w/ibex"><img src="https://img.shields.io/github/stars/Arhan-w/ibex?style=for-the-badge&color=facc15" alt="GitHub Stars" /></a>
 </p>
 
 <p>
@@ -78,8 +78,8 @@ Most terminal coding agents force you into a single vendor, wrap only OpenAI-com
 ### Option 1 — Build / Install the Native Rust Binary (Recommended)
 
 ```bash
-git clone https://github.com/Arhan-w/GoatCode.git
-cd GoatCode
+git clone https://github.com/Arhan-w/ibex.git
+cd ibex
 
 # Build optimized native binaries (`ibex` + `goat` compatibility alias)
 cargo build --release --manifest-path rust/Cargo.toml

@@ -71,9 +71,10 @@ export async function startServe(opts: ServeOpts): Promise<ServeHandle> {
           const reqCwd = typeof p?.cwd === "string" ? p.cwd as string : cwd;
           if (!prompt) return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32602, message: "prompt is required and must be a string" }, id }));
           // cwd must be inside one of resolveRepos(cfg.repos, cwd) values or cwd itself
+          const isWinDrive = /^[A-Za-z]:[\\/]/.test(reqCwd);
           const allowed = [resolvePath(cwd), ...Object.values(roots).map((r) => resolvePath(r))];
           const resolvedReq = resolvePath(reqCwd);
-          const okCwd = allowed.some((r) => {
+          const okCwd = !(process.platform !== "win32" && isWinDrive) && allowed.some((r) => {
             if (resolvedReq === r) return true;
             const rel = relative(r, resolvedReq);
             return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);

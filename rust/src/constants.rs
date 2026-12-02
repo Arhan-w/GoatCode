@@ -2,7 +2,7 @@
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const APP_NAME: &str = "ibex";
-pub const REPO_SLUG: &str = "Arhan-w/GoatCode";
+pub const REPO_SLUG: &str = "Arhan-w/ibex";
 pub const DEFAULT_MODEL: &str = "goated-flash/goated-1-flash";
 
 pub const APP_DIR_NAME: &str = ".ibex";

@@ -17,13 +17,14 @@
  *   GET  /api/tree?token=     file tree JSON
  */
 import { randomBytes } from "node:crypto";
+import { execSync, spawn } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, relative, resolve as resolvePath, extname } from "node:path";
 import { UI_HTML } from "./assets.gen.ts";
 import { Agent } from "../agent.ts";
 import { Session, listSessions } from "../session.ts";
 import { ToolKit } from "../tools.ts";
-import { loadConfig, saveConfig, splitModel, resolveRepos, type GoatConfig } from "../config.ts";
+import { loadConfig, MODEL_ALIASES, saveConfig, splitModel, resolveRepos, type GoatConfig } from "../config.ts";
 import { ProviderRegistry } from "../providers.ts";
 import { resolve, resolveSmall, resolveFallbacks } from "../runtime.ts";
 import { buildExtraSystem, loadOutputStyle } from "../context.ts";
@@ -142,9 +143,16 @@ export async function runIde(opts: IdeOpts = {}): Promise<void> {
   function snapshotState() {
     let cost: number | null = null;
     try { cost = costUsd(session.model, session.usage) ?? null; } catch { cost = null; }
+    const prov = registry.get(cfg.provider);
+    const modelOpts = [...new Set([
+      cfg.model,
+      ...(prov?.models ?? []).map((m) => `${cfg.provider}/${m}`),
+      ...Object.values(MODEL_ALIASES),
+    ])].slice(0, 30);
     return {
       session: { id: session.id, title: session.title, cwd: root },
       model: cfg.model,
+      models: modelOpts,
       mode,
       version: VERSION,
       busy: turnBusy,
@@ -155,6 +163,55 @@ export async function runIde(opts: IdeOpts = {}): Promise<void> {
       mcpServers: Object.keys(cfg.mcpServers).length,
       skills: allSkills(cfg).length,
     };
+  }
+
+  function gitStatusSnapshot(): { branch: string | null; changes: Record<string, string> } {
+    const changes: Record<string, string> = {};
+    let branch: string | null = null;
+    try {
+      branch = execSync("git rev-parse --abbrev-ref HEAD", { cwd: root, stdio: ["ignore", "pipe", "ignore"], timeout: 1500 })
+        .toString("utf8").trim() || null;
+      const raw = execSync("git status --porcelain", { cwd: root, stdio: ["ignore", "pipe", "ignore"], timeout: 1500 })
+        .toString("utf8");
+      for (const line of raw.split(/\r?\n/)) {
+        if (line.length < 4) continue;
+        const code = line.slice(0, 2).trim() || "M";
+        const file = line.slice(3).replace(/^"|"$/g, "").replaceAll("\\", "/");
+        if (file) changes[file] = code === "??" ? "?" : code[0] ?? "M";
+      }
+    } catch { /* not a git repo */ }
+    return { branch, changes };
+  }
+
+  function searchWorkspace(query: string): Array<{ path: string; line: number; text: string }> {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const hits: Array<{ path: string; line: number; text: string }> = [];
+    const walkSearch = (dir: string, depth: number) => {
+      if (depth > 6 || hits.length >= 80) return;
+      let entries;
+      try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      for (const e of entries) {
+        if (hits.length >= 80) break;
+        if (SKIP_DIRS.has(e.name) || (e.name.startsWith(".") && e.name !== ".github")) continue;
+        const abs = join(dir, e.name);
+        if (e.isDirectory()) { walkSearch(abs, depth + 1); continue; }
+        try {
+          if (statSync(abs).size > 512_000) continue;
+          const raw = readFileSync(abs);
+          if (raw.subarray(0, 2048).includes(0)) continue;
+          const lines = raw.toString("utf8").split(/\r?\n/);
+          const rel = relative(root, abs).replaceAll("\\", "/");
+          for (let i = 0; i < lines.length && hits.length < 80; i++) {
+            if (lines[i].toLowerCase().includes(q)) {
+              hits.push({ path: rel, line: i + 1, text: lines[i].trim().slice(0, 140) });
+            }
+          }
+        } catch { /* unreadable */ }
+      }
+    };
+    walkSearch(root, 0);
+    return hits;
   }
 
   function broadcastState(): void {
@@ -309,6 +366,45 @@ export async function runIde(opts: IdeOpts = {}): Promise<void> {
       return Response.json({ root, tree: fileTree() });
     }
 
+    if (path === "/api/git") {
+      if (!auth()) return new Response("unauthorized", { status: 401 });
+      return Response.json(gitStatusSnapshot());
+    }
+
+    if (path === "/api/search") {
+      if (!auth()) return new Response("unauthorized", { status: 401 });
+      const q = url.searchParams.get("q") ?? "";
+      return Response.json({ query: q, hits: searchWorkspace(q) });
+    }
+
+    if (path === "/api/exec" && req.method === "POST") {
+      if (!auth()) return new Response("unauthorized", { status: 401 });
+      const body = await req.json() as { command?: string };
+      const command = String(body.command ?? "").trim();
+      if (!command) return Response.json({ ok: false, exitCode: 1, output: "command is required" }, { status: 400 });
+      const res = await new Promise<{ ok: boolean; exitCode: number; output: string }>((done) => {
+        const sh = process.platform === "win32" ? (process.env.COMSPEC || "cmd.exe") : "/bin/sh";
+        const args = process.platform === "win32" ? ["/c", command] : ["-c", command];
+        const child = spawn(sh, args, { cwd: root });
+        let out = "";
+        const timer = setTimeout(() => {
+          try { child.kill(); } catch { /* */ }
+          done({ ok: false, exitCode: 124, output: out + "\n[command timed out after 15s]" });
+        }, 15_000);
+        child.stdout.on("data", (d) => { if (out.length < 32_000) out += d.toString(); });
+        child.stderr.on("data", (d) => { if (out.length < 32_000) out += d.toString(); });
+        child.on("close", (code) => {
+          clearTimeout(timer);
+          done({ ok: code === 0, exitCode: code ?? 0, output: out.slice(0, 32_000) });
+        });
+        child.on("error", (e) => {
+          clearTimeout(timer);
+          done({ ok: false, exitCode: 1, output: String(e?.message ?? e) });
+        });
+      });
+      return Response.json(res);
+    }
+
     if (path === "/api/file" && req.method === "GET") {
       if (!auth()) return new Response("unauthorized", { status: 401 });
       try {
@@ -368,6 +464,12 @@ export async function runIde(opts: IdeOpts = {}): Promise<void> {
           openFiles.add(rel);
           broadcast({ kind: "file", path: rel, action: "open" });
           return Response.json({ ok: true });
+        }
+        case "new_session": {
+          if (turnBusy) return Response.json({ ok: false, error: "busy" });
+          session = Session.new(root, cfg.model);
+          broadcastState();
+          return Response.json({ ok: true, sessionId: session.id });
         }
         default:
           return Response.json({ ok: false, error: "unknown action" }, { status: 400 });

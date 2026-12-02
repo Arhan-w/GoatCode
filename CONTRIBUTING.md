@@ -10,8 +10,8 @@ Thanks for helping build **Ibex**! Both the **native Rust core** (`rust/`) and t
 ## Local Setup
 
 ```bash
-git clone https://github.com/Arhan-w/GoatCode.git
-cd GoatCode
+git clone https://github.com/Arhan-w/ibex.git
+cd ibex
 
 # Rust
 cargo test --manifest-path rust/Cargo.toml
