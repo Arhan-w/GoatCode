@@ -81,9 +81,10 @@ if (-not $InstalledFromRelease) {
     if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "rust\Cargo.toml")) {
       Write-Host "Building native Rust binaries via Cargo..." -ForegroundColor Cyan
       cargo build --release --manifest-path rust\Cargo.toml
-      Copy-Item "rust\target\release\ibex.exe" $Target -Force
-      if (Test-Path "rust\target\release\goat.exe") {
-        Copy-Item "rust\target\release\goat.exe" $AliasTarget -Force
+      $BinDir = if (Test-Path "target\release\ibex.exe") { "target\release" } else { "rust\target\release" }
+      Copy-Item "$BinDir\ibex.exe" $Target -Force
+      if (Test-Path "$BinDir\goat.exe") {
+        Copy-Item "$BinDir\goat.exe" $AliasTarget -Force
       } else {
         Copy-Item $Target $AliasTarget -Force
       }

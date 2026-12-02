@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: npm Package (ibex-cli)
+    url: https://www.npmjs.com/package/ibex-cli
+    about: Install commands and published tarball metadata
+  - name: Scoped npm Package (@arhan-w/ibex)
+    url: https://www.npmjs.com/package/@arhan-w/ibex
+    about: Scoped registry mirror for ibex
+  - name: Documentation & Getting Started
+    url: https://github.com/Arhan-w/ibex/blob/main/docs/GETTING_STARTED.md
+    about: Setup, providers, OAuth, TUI shortcuts, and IDE usage

@@ -12,16 +12,33 @@ concurrency:
 
 jobs:
   lint:
-    name: TypeScript Check
+    name: TypeScript, Installer & Package Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - name: TypeScript type check
         run: bun x tsc --noEmit
+      - name: Validate install.sh syntax
+        run: bash -n install.sh
+      - name: Verify npm tarball contents & size
+        run: |
+          out=$(npm pack --dry-run 2>&1)
+          echo "$out"
+          echo "$out" | grep -q "ibex-cli-"
+          if echo "$out" | grep -E -q "\.exe"; then
+            echo "Unexpected .exe binary found in npm tarball!" >&2
+            exit 1
+          fi
 
   test:
     name: TypeScript Tests (${{ matrix.os }})
@@ -35,6 +52,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - name: Run tests
         run: bun test --timeout 30000
@@ -44,6 +67,12 @@ jobs:
         run: bun run src/index.ts --version
         env:
           GOATCODE_HOME: ${{ runner.temp }}/goat-cli-test
+      - name: Validate install.ps1 syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $null = [ScriptBlock]::Create((Get-Content -Raw install.ps1))
+          Write-Host "install.ps1 syntax OK"
 
   rust:
     name: Rust Build & Test (${{ matrix.os }})
@@ -55,13 +84,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Run cargo test
-        run: cargo test --manifest-path rust/Cargo.toml
-      - name: Build release binary
-        run: cargo build --release --manifest-path rust/Cargo.toml
-      - name: Verify ibex CLI
-        run: ./rust/target/release/ibex${{ runner.os == 'Windows' && '.exe' || '' }} --version
+        run: cargo test --workspace
+      - name: Build release binaries
+        run: cargo build --release --workspace
+      - name: Verify ibex & goat Rust binaries
         shell: bash
+        run: |
+          ext=""
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            ext=".exe"
+          fi
+          bin_dir="target/release"
+          if [ ! -f "${bin_dir}/ibex${ext}" ] && [ -f "rust/target/release/ibex${ext}" ]; then
+            bin_dir="rust/target/release"
+          fi
+          "${bin_dir}/ibex${ext}" --version
+          "${bin_dir}/goat${ext}" --version
 
   build:
     name: Build Bun Binary (${{ matrix.os }})
@@ -76,9 +116,15 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      - name: Build binary
-        run: bun build src/index.ts --compile --outfile goat${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Build standalone binary
+        run: bun build src/index.ts --compile --outfile ibex${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Verify binary
-        run: ./goat${{ runner.os == 'Windows' && '.exe' || '' }} --version
         shell: bash
+        run: ./ibex${{ runner.os == 'Windows' && '.exe' || '' }} --version

@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in ibex
+title: "[BUG] "
+labels: ["bug", "needs-triage"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue with **ibex**! Please share enough context so we can reproduce it quickly.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear and concise description of the bug
+      placeholder: "What happened? What did you expect instead?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Commands or actions that trigger the issue
+      placeholder: |
+        1. Run `ibex`
+        2. Execute `/index`
+        3. Search for symbol
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Runtime, OS, and version details
+      value: |
+        - OS:
+        - ibex version (`ibex --version`):
+        - Runtime (Rust native / Bun / npm):
+        - LLM Provider (if applicable):
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics / Error Logs
+      description: Run `ibex /doctor` (or paste stderr/traceback)
+      render: bash
+      placeholder: "Paste error output here"
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues to avoid duplicates
+          required: true

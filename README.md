@@ -8,10 +8,10 @@
 <p><em>Formerly GoatCode · Minimal, blazing-fast autonomous AI coding agent for the terminal &amp; web</em></p>
 
 <p>
-  <a href="https://github.com/Arhan-w/ibex/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Arhan-w/ibex/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI&color=a855f7" alt="CI/CD" /></a>
+  <a href="https://github.com/Arhan-w/ibex/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Arhan-w/ibex/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&color=a855f7" alt="CI/CD" /></a>
   <a href="rust/Cargo.toml"><img src="https://img.shields.io/badge/Rust-Native_Core-a855f7?style=for-the-badge&logo=rust&logoColor=white" alt="Rust Core" /></a>
-  <a href="https://www.npmjs.com/package/goatcode-cli"><img src="https://img.shields.io/npm/v/goatcode-cli?style=for-the-badge&logo=npm&logoColor=white&color=6366f1" alt="npm version" /></a>
-  <a href="https://www.npmjs.com/package/goatcode-cli"><img src="https://img.shields.io/npm/dm/goatcode-cli?style=for-the-badge&color=4ade80" alt="npm downloads" /></a>
+  <a href="https://www.npmjs.com/package/ibex-cli"><img src="https://img.shields.io/npm/v/ibex-cli?style=for-the-badge&logo=npm&logoColor=white&label=npm%20ibex-cli&color=6366f1" alt="npm ibex-cli" /></a>
+  <a href="https://www.npmjs.com/package/@arhan-w/ibex"><img src="https://img.shields.io/npm/v/%40arhan-w%2Fibex?style=for-the-badge&logo=npm&logoColor=white&label=%40arhan-w%2Fibex&color=4ade80" alt="npm @arhan-w/ibex" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" alt="License: MIT" /></a>
   <a href="https://github.com/Arhan-w/ibex"><img src="https://img.shields.io/github/stars/Arhan-w/ibex?style=for-the-badge&color=facc15" alt="GitHub Stars" /></a>
 </p>
@@ -21,7 +21,15 @@
 </p>
 
 <p>
-  <a href="#-quick-start">Quick Start</a> ·
+  <a href="https://www.npmjs.com/package/ibex-cli"><strong>npm (ibex-cli)</strong></a> ·
+  <a href="https://www.npmjs.com/package/@arhan-w/ibex"><strong>npm (@arhan-w/ibex)</strong></a> ·
+  <a href="https://github.com/Arhan-w/ibex/actions"><strong>CI</strong></a> ·
+  <a href="https://github.com/Arhan-w/ibex/releases"><strong>Releases</strong></a> ·
+  <a href="https://github.com/Arhan-w/ibex/issues"><strong>Issues</strong></a>
+</p>
+
+<p>
+  <a href="#-install--quick-start">Install</a> ·
   <a href="#%EF%B8%8F-tui--web-ide">TUI &amp; Web IDE</a> ·
   <a href="#-comparison">Compare</a> ·
   <a href="#%EF%B8%8F-architecture">Architecture</a> ·
@@ -122,10 +130,10 @@ git clone https://github.com/Arhan-w/ibex.git
 cd ibex
 
 # Build optimized native Rust binaries (`ibex` + `goat` compatibility alias)
-cargo build --release --manifest-path rust/Cargo.toml
+cargo build --release --workspace
 
 # Run immediately (works with built-in free tier or your own key)
-./rust/target/release/ibex
+./target/release/ibex
 ```
 
 ### Connect Any Provider (or run zero-config)
@@ -275,8 +283,8 @@ Launches a local-only (`127.0.0.1`) Monaco editor with explorer tree, dirty tabs
 
 ```bash
 # Rust test suite & release build
-cargo test --manifest-path rust/Cargo.toml
-cargo build --release --manifest-path rust/Cargo.toml
+cargo test --workspace
+cargo build --release --workspace
 
 # TypeScript type check & test suite (202 tests)
 bun install

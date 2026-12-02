@@ -2,7 +2,7 @@ class Ibex < Formula
   desc "Minimalist agentic coding CLI & TUI written in Rust"
   homepage "https://github.com/Arhan-w/ibex"
   url "https://github.com/Arhan-w/ibex.git", branch: "main"
-  version "3.6.0"
+  version "3.6.1"
   license "MIT"
   head "https://github.com/Arhan-w/ibex.git", branch: "main"
 

@@ -1,6 +1,6 @@
 [package]
 name = "ibex"
-version = "3.6.0"
+version = "3.6.1"
 edition = "2021"
 description = "Ibex (formerly GoatCode) — Minimal, ultra-fast autonomous multi-repo AI coding agent for the terminal."
 license = "MIT"

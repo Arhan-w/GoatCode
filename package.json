@@ -1,6 +1,6 @@
 {
   "name": "ibex-cli",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "ibex — Minimal autonomous AI coding agent for the terminal & web. 180+ providers, Rust + TypeScript, Monaco IDE, MCP & plugins.",
   "bin": {
     "ibex": "npm-package/bin/ibex.js",

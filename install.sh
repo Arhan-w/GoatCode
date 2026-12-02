@@ -131,9 +131,11 @@ build_from_source() {
   if command -v cargo >/dev/null 2>&1 && [ -f "rust/Cargo.toml" ]; then
     echo "Building native Rust binaries via Cargo..."
     cargo build --release --manifest-path rust/Cargo.toml
-    cp "rust/target/release/ibex${EXE_EXT}" "$TARGET"
-    if [ -f "rust/target/release/goat${EXE_EXT}" ]; then
-      cp "rust/target/release/goat${EXE_EXT}" "$ALIAS_TARGET"
+    local bin_dir="rust/target/release"
+    [ -f "target/release/ibex${EXE_EXT}" ] && bin_dir="target/release"
+    cp "${bin_dir}/ibex${EXE_EXT}" "$TARGET"
+    if [ -f "${bin_dir}/goat${EXE_EXT}" ]; then
+      cp "${bin_dir}/goat${EXE_EXT}" "$ALIAS_TARGET"
     else
       cp "$TARGET" "$ALIAS_TARGET"
     fi

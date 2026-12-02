@@ -1,10 +1,10 @@
 <div align="center">
 
-# ibex v3.6.0
+# ibex v3.6.1
 ### Minimalist Agentic Coding CLI & Web IDE (Rust + TypeScript)
 
 [![CI](https://github.com/Arhan-w/ibex/actions/workflows/ci.yml/badge.svg)](https://github.com/Arhan-w/ibex/actions)
-[![Release](https://img.shields.io/github/v/release/Arhan-w/ibex?color=a855f7&label=v3.6.0)](https://github.com/Arhan-w/ibex/releases)
+[![Release](https://img.shields.io/github/v/release/Arhan-w/ibex?color=a855f7&label=v3.6.1)](https://github.com/Arhan-w/ibex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 *Every provider. Built-in Monaco IDE. Multi-repo workspaces. Code intelligence. Custom subagents. P2P collaboration.*

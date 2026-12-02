@@ -34,18 +34,19 @@ jobs:
         with:
           bun-version: latest
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: bun install --frozen-lockfile
       - run: bun test --timeout 30000
-      - run: cargo test --manifest-path rust/Cargo.toml
+      - run: cargo test --workspace
       - name: Build native Rust binary
         shell: bash
         run: |
-          cargo build --release --manifest-path rust/Cargo.toml
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp rust/target/release/ibex.exe "${{ matrix.ibex_out }}"
-          else
-            cp rust/target/release/ibex "${{ matrix.ibex_out }}"
-          fi
+          cargo build --release --workspace
+          ext=""
+          [ "${{ runner.os }}" = "Windows" ] && ext=".exe"
+          bin_dir="target/release"
+          [ ! -f "${bin_dir}/ibex${ext}" ] && [ -f "rust/target/release/ibex${ext}" ] && bin_dir="rust/target/release"
+          cp "${bin_dir}/ibex${ext}" "${{ matrix.ibex_out }}"
       - run: bun build src/index.ts --compile --outfile ${{ matrix.out }}
       # Ship the Ibex / GoatCode IDE assets (vendored Monaco) alongside the binary.
       # The IDE server resolves them from ide-vendor/ next to the executable,

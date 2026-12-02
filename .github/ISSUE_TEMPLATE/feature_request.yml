@@ -1,0 +1,36 @@
+name: Feature Request
+description: Propose a new capability, provider, or TUI/IDE improvement
+title: "[FEATURE] "
+labels: ["enhancement", "needs-triage"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **ibex** faster or more useful? Describe it below.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What workflow or pain point does this address?
+      placeholder: "What are you trying to accomplish?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: How should the CLI, TUI, Web IDE, or agent behave?
+      placeholder: "Describe your ideal UX or command syntax"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and PRs for similar requests
+          required: true

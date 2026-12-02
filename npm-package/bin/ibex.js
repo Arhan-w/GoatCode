@@ -26,6 +26,7 @@ function findExisting() {
   const candidates = [
     targetPath(),
     fallbackTargetPath(),
+    path.join(rootDir, "target", "release", `ibex${exe}`),
     path.join(rootDir, "rust", "target", "release", `ibex${exe}`),
   ];
   for (const c of candidates) {
