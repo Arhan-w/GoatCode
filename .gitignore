@@ -26,6 +26,7 @@ src/vendor/**/__pycache__/
 release/
 # Build artifacts
 *.bun-build
+rust/target/
 tmpdir_logs/
 goatcode-cli-*.tgz
 Ctmp/

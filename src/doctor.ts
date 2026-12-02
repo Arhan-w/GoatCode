@@ -257,21 +257,24 @@ export class Doctor {
   }
 
   private async checkPlugins(): Promise<DiagnosticResult> {
+    const cfg = this.loadGoatConfig();
+    const dirs: string[] = Array.isArray(cfg.pluginDirs)
+      ? cfg.pluginDirs
+      : Array.isArray(cfg.plugins)
+        ? cfg.plugins
+        : [];
     const { loadPlugins } = await import("./plugins/loader.ts");
-    const plugins = await loadPlugins([]);
+    const plugins = loadPlugins(dirs);
 
     let loaded = 0;
     let failed = 0;
-    const total = plugins.length;
+    const total = dirs.length;
 
     for (const plugin of plugins) {
-      try {
-        // Attempt to validate the plugin loads correctly
-        loaded++;
-      } catch {
-        failed++;
-      }
+      if (plugin.manifest?.name) loaded++;
+      else failed++;
     }
+    failed += Math.max(0, total - plugins.length);
 
     return {
       status: total > 0 && failed > 0 ? "warn" : "pass",
@@ -283,12 +286,16 @@ export class Doctor {
   }
 
   private async checkDiskSpace(): Promise<DiagnosticResult> {
-    // Check available disk space in the app directory
     const appDirPath = appDir();
-    let stat: any;
+    let freePercent = 100;
     try {
-      const { statSync } = await import("node:fs");
-      stat = statSync(appDirPath);
+      const fs = await import("node:fs");
+      if (typeof fs.statfsSync === "function") {
+        const st = fs.statfsSync(appDirPath);
+        if (st.blocks > 0) {
+          freePercent = Math.max(0, Math.min(100, Math.round((st.bavail / st.blocks) * 100)));
+        }
+      }
     } catch {
       return {
         status: "pass",
@@ -296,11 +303,6 @@ export class Doctor {
         message: "Cannot determine disk space",
       };
     }
-
-    // On Unix, check free bytes; on Windows, we approximate
-    const freePercent = stat?.size
-      ? Math.round((stat?.blocks ? stat.blocks * 512 : 0) / stat.size * 100)
-      : 100;
 
     let status: "pass" | "warn" | "fail" = "pass";
     let message = `Disk space: ${freePercent}% free`;

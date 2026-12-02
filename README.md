@@ -1,350 +1,269 @@
 <div align="center">
 
-# GoatCode v3.5.0
-### 🐐 The Autonomous Multi-Repo AI Coding Agent for the Terminal
+<p>
+  <img src="docs/assets/banner.jpg" alt="ibex — Minimal Autonomous AI Coding Agent" width="100%" />
+</p>
 
-[![CI/CD](https://github.com/Arhan-w/GoatCode/actions/workflows/ci.yml/badge.svg)](https://github.com/Arhan-w/GoatCode/actions)
-[![npm version](https://img.shields.io/npm/v/goatcode-cli?color=a855f7)](https://www.npmjs.com/package/goatcode-cli)
-[![npm downloads](https://img.shields.io/npm/dm/goatcode-cli?color=a855f7)](https://www.npmjs.com/package/goatcode-cli)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/Arhan-w/GoatCode?style=social)](https://github.com/Arhan-w/GoatCode)
+<h1>ibex</h1>
+<p><em>Formerly GoatCode · Minimal, blazing-fast autonomous AI coding agent for the terminal &amp; web</em></p>
 
-*180+ LLM providers • Multi-repo workspaces • Real-time code intelligence • P2P collaboration • Plugin marketplace • Agent-as-a-Service*
+<p>
+  <a href="https://github.com/Arhan-w/GoatCode/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Arhan-w/GoatCode/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI&color=a855f7" alt="CI/CD" /></a>
+  <a href="rust/Cargo.toml"><img src="https://img.shields.io/badge/Rust-Native_Core-a855f7?style=for-the-badge&logo=rust&logoColor=white" alt="Rust Core" /></a>
+  <a href="https://www.npmjs.com/package/goatcode-cli"><img src="https://img.shields.io/npm/v/goatcode-cli?style=for-the-badge&logo=npm&logoColor=white&color=6366f1" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/goatcode-cli"><img src="https://img.shields.io/npm/dm/goatcode-cli?style=for-the-badge&color=4ade80" alt="npm downloads" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" alt="License: MIT" /></a>
+  <a href="https://github.com/Arhan-w/GoatCode"><img src="https://img.shields.io/github/stars/Arhan-w/GoatCode?style=for-the-badge&color=facc15" alt="GitHub Stars" /></a>
+</p>
 
-[🚀 Quick Start](#-quick-start) · [📖 Docs](#-documentation) · [🎬 Demos](#-demos) · [🏗️ Architecture](#-architecture--development) · [💬 Contribute](#-contributing)
+<p>
+  <strong>180+ LLM providers</strong> · <strong>Native Rust TUI + Monaco Web IDE</strong> · <strong>Multi-repo code graph</strong> · <strong>P2P collab</strong> · <strong>Signed plugins</strong>
+</p>
+
+<p>
+  <a href="#-quick-start">Quick Start</a> ·
+  <a href="#%EF%B8%8F-tui--web-ide">TUI &amp; Web IDE</a> ·
+  <a href="#-comparison">Compare</a> ·
+  <a href="#%EF%B8%8F-architecture">Architecture</a> ·
+  <a href="#-demos">Demos</a> ·
+  <a href="#-commands--shortcuts">Commands</a> ·
+  <a href="#-documentation">Docs</a>
+</p>
 
 </div>
 
 ---
 
-## ⚡ Why GoatCode?
+<p align="center">
+  <img src="docs/assets/showcase.svg" alt="ibex Ratatui TUI and Monaco Web IDE" width="100%" />
+</p>
 
-GoatCode is **the only AI coding agent** that gives you:
+## ⚡ Why `ibex`?
 
-✅ **180+ LLM Providers** — Use OpenAI, Anthropic, Gemini, Meta, Hugging Face, Ollama, or custom APIs  
-✅ **Multi-Repo Workspaces** — Index and search across multiple repositories simultaneously  
-✅ **Code Intelligence Graph** — Zero-config tree-sitter AST parsing with semantic embeddings  
-✅ **Real-Time Collaboration** — P2P WebSocket relay with Lamport clock synchronization  
-✅ **Agent-as-a-Service** — Deploy as JSON-RPC 2.0 service with remote tool mounting  
-✅ **Signed Plugin Marketplace** — Community plugins with Ed25519 signature verification  
-✅ **Zero Setup (Goated-Flash-Free)** — Works immediately with embedded free LLM  
-✅ **Smart Provider Failover** — Automatic circuit breaker when providers fail  
-✅ **MIT Licensed** — Open source, no vendor lock-in  
+Most terminal coding agents force you into a single vendor, wrap only OpenAI-compatible endpoints, or ship heavy runtimes with no local IDE or code intelligence. **`ibex`** gives you everything in one minimal, unchained binary:
 
----
-
-## 🎯 What Can You Do?
-
-**Code Across Your Entire Workspace**
-```bash
-/index          # Build multi-repo code graph
-/find Parser    # Ranked symbol search with semantic matching
-/ultraplan      # Decompose goals into parallel subagent scouts
-```
-
-**Collaborate in Real-Time**
-```bash
-/share          # Generate invite code for teammates
-/peers          # See who's connected
-/handoff        # Transfer turn control to a peer
-```
-
-**Recover & Branch Conversations**
-```bash
-/fork           # Branch conversation with shared history
-/recover        # Resume after crashes with pending tool replay
-/rewind         # Jump back to any checkpoint
-```
-
-**Troubleshoot Anything**
-```bash
-/doctor         # 8-point system health check
-/model          # Switch LLM providers mid-conversation
-/permissions    # Fine-grained security rules
-```
+- **Native Rust Core (`ibex`) + TypeScript Runtime (`goat`)** — Instant startup, zero-bloat `ratatui` noir TUI, syntax-highlighted fenced code blocks, interactive `Ctrl+P` palette, and visual `[████░░░░]` context meter.
+- **4 Native Wire Formats (180+ Providers)** — OpenAI Chat Completions, **native Anthropic Messages** (with 90% ephemeral prompt caching), OpenAI Responses, and **native Google Gemini**, plus browser/device **OAuth** (`claude`, `codex`, `gemini`, `github-copilot`, `kimi`) and live **`/models --live`** discovery.
+- **Zero-Config Free Tier (`goated-flash`)** — Works immediately with no API key required.
+- **Built-in Local Monaco Web IDE (`ibex ide`)** — Full VS Code editor engine bound to `127.0.0.1` with per-boot token auth, live tool streaming, clickable permission cards, and inline diffs.
+- **Atomic `multiedit` + `/undo` + `/rewind` + `/fork`** — All-or-nothing multi-hunk file edits, turn-level snapshots, crash recovery, and session branching.
+- **Multi-Repo Code Intelligence (`/index`, `/find`)** — Incremental symbol + import graph with ranked keyword, camelCase, and semantic search across multiple repositories.
+- **P2P Collaboration & Agent-as-a-Service** — Real-time WebSocket relay with Lamport clock sync + turn handoff (`/share`, `/handoff`), and JSON-RPC 2.0 server (`ibex serve`).
+- **Signed Plugin Marketplace & MCP** — Ed25519 signature verification, traversal/symlink-safe `tar.gz` extraction, custom `.md` subagents, and full MCP stdio/HTTP/SSE support.
 
 ---
 
-## 📊 Feature Comparison
+## 📊 Comparison
 
-| Feature | GoatCode | Claude Code | Cursor | OpenCode |
-| :--- | :---: | :---: | :---: | :---: |
-| **LLM Providers** | **180+** | Anthropic only | Closed | Multi |
-| **Built-in IDE** | ✅ Monaco web IDE (`goat ide`) | ❌ Terminal only | Proprietary | ❌ Terminal only |
-| **Multi-Repo Workspace** | ✅ | ❌ | ❌ | ❌ |
-| **Code Intelligence** | ✅ Tree-sitter + Semantic | ❌ Basic | Limited | ❌ |
-| **Live Collaboration** | ✅ P2P Relay | ❌ | ❌ | ❌ |
-| **Plugin Marketplace** | ✅ Signed plugins | ❌ | ❌ | ❌ |
-| **Session Branching** | ✅ `/fork` | ❌ | ❌ | ❌ |
-| **Agent-as-a-Service** | ✅ JSON-RPC | ❌ | ❌ | ❌ |
-| **Open Source (MIT)** | ✅ | ❌ | ❌ | ✅ |
-| **Terminal-Native** | ✅ Ink TUI | ❌ | ❌ | ❌ |
-| **Free Tier** | ✅ Built-in | ❌ | ❌ | ❌ |
+| Feature | **ibex** | Crow | Claude Code | OpenCode | Cursor |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Native Rust Binary + TS Runtime** | ✅ `ibex` / `goat` | ❌ Bun only | ❌ Node | ✅ Go/TS | ❌ Electron |
+| **LLM Providers** | **180+** | 207 (OpenAI only) | Anthropic only | Multi | Closed |
+| **Native Anthropic / Gemini / Responses** | ✅ **All 4 + Prompt Cache** | ❌ No Anthropic direct | Anthropic only | Partial | Closed |
+| **OAuth Login (Claude / Codex / Copilot / Gemini)** | ✅ | ❌ | Anthropic only | Partial | Closed |
+| **Live Remote Model Fetch** | ✅ `/models --live` | ✅ | ❌ | ❌ | ❌ |
+| **Built-in Local Web IDE** | ✅ **Monaco (`ibex ide`)** | ❌ | ❌ | ❌ | Proprietary |
+| **Multi-Repo Code Graph** | ✅ `/index` + `/find` | ❌ | ❌ | ❌ | Limited |
+| **Atomic Multi-Edit + Turn Undo/Rewind** | ✅ | Snapshots | ❌ | ❌ | ✅ |
+| **Real-Time P2P Collaboration** | ✅ `/share` + `/handoff` | ❌ | ❌ | ❌ | ❌ |
+| **Signed Plugin Marketplace + MCP** | ✅ **Ed25519 + MCP** | ❌ | MCP | MCP | Proprietary |
+| **JSON-RPC 2.0 Agent-as-a-Service** | ✅ `ibex serve` | ❌ | ❌ | ❌ | ❌ |
+| **Free Built-in Tier** | ✅ `goated-flash` | ❌ | ❌ | ❌ | Limited |
+| **Open Source (MIT)** | ✅ | ✅ | ❌ | ✅ | ❌ |
 
 ---
 
 ## 🚀 Quick Start
 
-### 1️⃣ Install (30 seconds)
+### Option 1 — Build / Install the Native Rust Binary (Recommended)
 
 ```bash
-# Global install (recommended)
+git clone https://github.com/Arhan-w/GoatCode.git
+cd GoatCode
+
+# Build optimized native binaries (`ibex` + `goat` compatibility alias)
+cargo build --release --manifest-path rust/Cargo.toml
+
+# Run immediately (works with built-in free tier or your own key)
+./rust/target/release/ibex
+```
+
+### Option 2 — Install via npm / Bun
+
+```bash
+# Global install
 npm install -g goatcode-cli
 
-# Or use without installing
+# Or run directly without installing
 npx goatcode-cli
-
-# Or grab a binary from releases
-# https://github.com/Arhan-w/GoatCode/releases
 ```
 
-### 2️⃣ Run (0 setup!)
+### Connect Any Provider (or run zero-config)
 
 ```bash
-goat
-```
+ibex auth anthropic --key sk-ant-...
+ibex auth openai --key sk-...
+ibex auth gemini --key ...
 
-**That's it.** GoatCode boots with **Goated-Flash-Free** (embedded free LLM). Start coding immediately.
+# Fetch live models from your active provider
+ibex models --live
 
-### 3️⃣ Add Your Provider (optional)
-
-When you're ready, connect your own API key:
-
-```bash
-goat auth openai sk-...
-goat auth anthropic sk-ant-...
-goat auth gemini sk-...
-# ... or 180+ other providers
-```
-
-Switch models anytime:
-```text
-/model flash              # Back to free
-/model gpt-4             # OpenAI GPT-4
-/model claude-3.7-sonnet # Anthropic Claude
-/model gemini-2.0-flash  # Google Gemini
-```
-
-### 4️⃣ Index Your Codebase
-
-```text
-/index          # Parse all files, build symbol index
-/find MyClass   # Search ranked symbols across repos
-```
-
-### 5️⃣ Invite Your Team
-
-```text
-/share          # Get invite code
-# Send code to teammate → they run `goat join <code>`
+# Headless CI / scripting mode
+ibex -p "explain the architecture" --output-format json
 ```
 
 ---
 
-## 📖 Documentation
+## 🖥️ TUI & Web IDE
 
-| Document | Purpose |
-| --- | --- |
-| **[Getting Started](docs/GETTING_STARTED.md)** | Installation, first run, basic commands |
-| **[Commands Reference](docs/COMMANDS.md)** | Complete slash command documentation |
-| **[Architecture](docs/ARCHITECTURE.md)** | System design, modules, and internals |
-| **[API & JSON-RPC](docs/API.md)** | Run as a service, remote agent mounting |
-| **[Custom Agents](docs/AGENTS.md)** | Define reusable subagent personas with tool allowlists |
-| **[Contributing](CONTRIBUTING.md)** | How to develop, test, and contribute |
-| **[FAQ](docs/FAQ.md)** | Common questions and troubleshooting |
+### Noir Terminal UI (`ibex`)
+- **Syntax-highlighted fenced code blocks** & markdown headings/lists/quotes right inside the terminal
+- **`Ctrl+P` Command Palette** — fuzzy search every slash command, skill, plugin, and saved session
+- **`Shift+Tab` / `Ctrl+O` Mode Cycle** — `ask before edits` → `accept edits` → `plan (read-only)` → `GOAT MODE (unchained)`
+- **Instant Permission Hotkeys** — `[y/1]` Allow once, `[a/2]` Allow for session, `[n/3/Esc]` Deny
+- **Visual Context Meter & Spend Guard** — `[████░░░░] 42% · $0.0124` with configurable `budget_usd` ceiling
+
+### Local Monaco Web IDE (`ibex ide`)
+```bash
+ibex ide --port 4847
+```
+Launches a local-only (`127.0.0.1`) Monaco editor with explorer tree, dirty tabs, `Ctrl+S` save, live SSE agent tool cards, and clickable permission prompts — zero data leaves your machine except model API calls.
+
+---
+
+## 🏗️ Architecture
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="ibex Architecture Diagram" width="100%" />
+</p>
+
+<details>
+<summary><strong>Explore Repository Structure (Rust + TypeScript)</strong></summary>
+
+```text
+├── rust/                          # Native Rust rewrite (ibex + goat binaries)
+│   ├── Cargo.toml                 # Tokio, Ratatui, Axum, Reqwest, Ed25519, Ignore
+│   └── src/
+│       ├── main.rs / cli.rs       # Clap CLI & subcommands
+│       ├── tui.rs                 # Ratatui noir TUI, palette, markdown, diffs
+│       ├── agent.rs               # Agent loop, retry, circuit breaker, parallel batching
+│       ├── llm.rs                 # 4 native SSE streaming wire formats
+│       ├── tools.rs               # Sandboxed file/edit/multiedit/bash/web/undo tools
+│       ├── code.rs                # Multi-repo symbol indexer & ranked /find
+│       ├── collab.rs              # Axum WebSocket relay & Lamport turn sync
+│       ├── protocol.rs            # JSON-RPC 2.0 server & constant-time auth
+│       ├── plugins.rs             # Ed25519 verification & safe tar.gz extraction
+│       ├── ide.rs                 # Local Monaco Web IDE + SSE backend
+│       ├── providers.rs           # 183+ embedded catalog + live /models fetch
+│       ├── session.rs             # Atomic JSONL persistence, /fork, /search
+│       ├── permissions.rs         # Rule matcher (deny > allow > ask, anti-bypass)
+│       ├── hooks.rs               # PreToolUse / PostToolUse / Stop command hooks
+│       └── doctor.rs              # 8-point system health diagnostics
+├── src/                           # TypeScript / Bun runtime & Monaco assets
+├── tests/                         # 202 TypeScript integration & unit tests
+└── docs/                          # Guides, specs, and visual assets
+```
+
+</details>
 
 ---
 
 ## 🎬 Demos
 
-**[🎥 Launch Reel (60s)](https://github.com/Arhan-w/GoatCode/releases/download/v3.2.0/reel_landscape.mp4)** — See GoatCode in action
+**[🎥 Watch the 60s Launch Reel](https://github.com/Arhan-w/GoatCode/releases/download/v3.2.0/reel_landscape.mp4)**
 
-### Multi-Repo Code Intelligence
-![Code Intelligence](docs/assets/demo-code.gif)
-*`/index` builds the workspace graph, then `/find x` ranks symbols with hybrid keyword + semantic search.*
-
-### Real-Time P2P Collaboration
-![Collaboration](docs/assets/demo-collab.gif)
-*Generate an invite code and collaborate live — presence, turn tokens, and live chat.*
-
-### Zero-Config Free LLM
-![Goated-Flash-Free](docs/assets/demo-flash.gif)
-*No API key? No problem. Built-in free model works instantly on your machine.*
-
-### Parallel Subagent Execution
-![Ultraplan](docs/assets/demo-ultra.gif)
-*`/ultraplan <goal>` decomposes tasks into parallel scouts that fan out and synthesize a plan.*
-
-### Crash Recovery & Session Branching
-![Crash Recovery](docs/assets/demo-recover.gif)
-*Sessions persist to disk. Resume after crashes, fork conversations, and track all branches.*
-
-### Provider Failover
-![Failover](docs/assets/demo-failover.gif)
-*Circuit breaker detects repeated failures and automatically switches providers mid-stream.*
-
----
-
-## 🖥️ GoatCode IDE
-
-Launch a full local web IDE — Monaco editor (the VS Code engine, MIT) with the same agent embedded:
-
-```bash
-goat ide
-```
-
-That opens `http://127.0.0.1:<port>/?token=...` in your browser:
-
-- **Explorer** — project tree, lazy loading, safe to any workspace
-- **Editor** — Monaco with the noir theme, tabs, dirty markers, Ctrl+S save, TypeScript/JSON/HTML/CSS language services, syntax highlighting for 90+ languages
-- **Agent chat** — the exact same engine as the terminal: tools stream live (glob → read → edit → bash), plan todos render inline, permission prompts are clickable cards, and every file the agent touches refreshes the explorer
-- **Modes** — ask / accept-edits / plan / bypass, switched from the title bar
-- **Local-only** — binds 127.0.0.1 with a per-boot token; nothing leaves your machine except model calls
-
-`--port N` picks a port; `--no-open` skips opening the browser.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Multi-Repo Code Intelligence</strong><br />
+      <img src="docs/assets/demo-code.gif" alt="Code Intelligence Demo" width="100%" /><br />
+      <sub><code>/index</code> builds the workspace graph; <code>/find</code> ranks symbols across repos.</sub>
+    </td>
+    <td width="50%" align="center">
+      <strong>Real-Time P2P Collaboration</strong><br />
+      <img src="docs/assets/demo-collab.gif" alt="P2P Collab Demo" width="100%" /><br />
+      <sub>Share invite codes with Lamport clock sync and turn handoff.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Parallel Subagent Ultraplan</strong><br />
+      <img src="docs/assets/demo-ultra.gif" alt="Ultraplan Demo" width="100%" /><br />
+      <sub>Fan out up to 8 parallel subagent scouts and synthesize a plan.</sub>
+    </td>
+    <td width="50%" align="center">
+      <strong>Circuit-Breaker Provider Failover</strong><br />
+      <img src="docs/assets/demo-failover.gif" alt="Provider Failover Demo" width="100%" /><br />
+      <sub>Automatic fallback chain rotation on rate limits or transient outages.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Zero-Config Free Tier</strong><br />
+      <img src="docs/assets/demo-flash.gif" alt="Zero-Config Free Tier Demo" width="100%" /><br />
+      <sub>Boots immediately with embedded <code>goated-flash</code> — zero API key setup.</sub>
+    </td>
+    <td width="50%" align="center">
+      <strong>Crash Recovery &amp; Branching</strong><br />
+      <img src="docs/assets/demo-recover.gif" alt="Crash Recovery Demo" width="100%" /><br />
+      <sub>Atomic JSONL sessions, <code>/fork</code> branching, and <code>/rewind</code> checkpoints.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 🏗️ Architecture & Development
+## 🛠️ Commands & Shortcuts
 
-GoatCode is built with clean, modular **TypeScript** and **Bun**:
-
-```
-src/
-├── agent.ts              # Main agent loop & subagent orchestration
-├── ide/                  # GoatCode IDE — Monaco web editor + embedded agent
-│   ├── server.ts         # Local HTTP+SSE server (token auth, path jail)
-│   ├── index.html        # IDE shell: explorer, tabs, editor, chat
-│   └── vendor/vs/        # Vendored Monaco engine (MIT, offline)
-├── code/                 # Code intelligence
-│   ├── indexer.ts        # Tree-sitter AST parsing + WASM fallback
-│   ├── find.ts           # Ranked symbol search (keyword + semantic)
-│   ├── semantic.ts       # ONNX MiniLM-L6-v2 embeddings
-│   └── grammars.ts       # Language grammars (TS, JS, Python, Go, etc.)
-├── collab/               # P2P Collaboration
-│   ├── relay.ts          # WebSocket relay & Lamport clock
-│   └── invite.ts         # Invite code generation
-├── protocol/             # Agent-as-a-Service
-│   ├── jsonrpc.ts        # JSON-RPC 2.0 server
-│   └── remote.ts         # Remote tool mounting
-├── plugins/              # Plugin System
-│   ├── loader.ts         # Signed tar+gzip extraction
-│   ├── sandbox.ts        # Plugin sandboxing with resource limits
-│   └── marketplace.ts    # Marketplace integration
-├── tools.ts              # File, search, shell, workspace, multiedit tools
-├── session.ts            # Atomic JSONL persistence, crash recovery
-├── llm.ts                # LLM provider abstraction, streaming, rate limiting
-├── providers.ts          # 180+ provider catalog with lazy loading
-├── doctor.ts             # System diagnostics (8-point health check)
-├── palette.tsx           # Command palette (Ctrl+P)
-├── virtual-list.tsx      # Windowed TUI list rendering
-├── onboarding.ts         # First-run setup wizard
-├── rate-limiter.ts       # Token bucket rate limiting
-├── tui.tsx               # Ink-based TUI with noir theme
-└── index.ts              # CLI entry point
-```
-
-### Development
-
-```bash
-# Clone and setup
-git clone https://github.com/Arhan-w/GoatCode.git
-cd GoatCode
-bun install
-
-# Run in dev mode
-bun run src/index.ts
-
-# Run tests
-bun test
-
-# Build binary
-bun build --target=bun src/index.ts --outfile=goat
-```
-
----
-
-## 🔑 Key Features Deep Dive
-
-### 🐐 GOAT Mode
-Unchained execution with zero permission prompts — for when you need maximum velocity.
-```bash
-goat --bypass
-```
-
-### 💾 Prompt Caching (Anthropic)
-Automatic ephemeral block wrapping cuts input costs by **90%** on repeated messages.
-
-### 🔄 Smart Failover
-Circuit breaker detects rate limits (429) and transient errors, automatically rotating to fallback models.
-
-### ✂️ Atomic Multi-Edit
-The `multiedit` tool applies several exact replacements to one file in order, all-or-nothing — a failed hunk writes nothing, and one undo reverts the whole batch.
-
-### 📊 Context Meter & `/rewind`
-Real-time token usage progress bar. Roll back to any checkpoint in your conversation history.
-
-### 🎨 Noir Terminal Theme
-Dark panels (`#25262D`), true-black input box (`#000F08`), vibrant violet accents (`#a855f7`).
-
-### 🔌 Plugin Marketplace
-Secure plugin system with Ed25519 signature verification, path-traversal guards, and runtime sandboxing.
-
-### 📈 8-Point Diagnostics
-Run `/doctor` to check providers, configs, credentials, network, and more.
-
-### 🧠 Semantic Code Search
-Local ONNX-based MiniLM-L6-v2 embeddings (384-dim) for zero-API-cost code search.
-
-### 🚀 Parallel Subagent Execution
-Fan-out goals to up to 8 concurrent subagents with dependency-aware scheduling.
-
----
-
-## 🛠️ Commands Reference
-
-| Command | Description |
+| Command | Purpose |
 | :--- | :--- |
-| `/help` | List all available commands and keyboard shortcuts |
-| `/model <name>` | Switch active LLM or model alias |
-| `/index` | Build/refresh multi-repo code intelligence index |
-| `/find <symbol>` | Ranked symbol lookup across all repos |
-| `/ultraplan <goal>` | Fan out to parallel scouts, merge one prioritized plan |
-| `/share` | Generate invite code for live collaboration |
-| `/peers` | List connected peers in session |
-| `/handoff` | Transfer turn control to a peer |
-| `/rewind` | Revert to previous checkpoint |
-| `/permissions` | Manage security rules |
-| `/marketplace` | Browse and install signed plugins |
-| `/search` | Full-text search saved sessions |
-| `/fork` | Branch conversation with shared history |
-| `/recover` | Recover from crashes via pending tool replay |
-| `/doctor` | Run 8-point system health check |
-| `/compact` | Summarize old messages to free context |
-| `/quit` | Exit GoatCode |
+| `/model <name>` | Switch model or alias (`sonnet`, `opus`, `gpt`, `gemini`, `deepseek`, `flash`) |
+| `/models [--live]` | List catalog models, or fetch live models directly from provider API |
+| `/providers` | Inspect all 180+ providers and active credential status |
+| `/index` · `/find <q>` | Build incremental multi-repo symbol index & search ranked symbols |
+| `/undo` · `/rewind` · `/diff` | Revert edits, jump back to turn checkpoints, inspect unified diffs |
+| `/fork` · `/compact` · `/search` | Branch conversation, summarize old turns, search saved transcripts |
+| `/share` · `/peers` · `/handoff` | Host/join P2P WebSocket collaboration sessions |
+| `/doctor [--fix] [--json]` | Run 8-point diagnostics across config, keys, sessions, and storage |
+| `Ctrl+P` · `Shift+Tab` · `Esc` | Open command palette · Cycle permission mode · Interrupt generation |
 
 ---
 
-## 🤝 Contributing
+## 📖 Documentation
 
-We ❤️ contributions! Whether it's **bug fixes**, **new providers**, **plugins**, **docs**, or **ideas**, all are welcome.
+| Guide | Description |
+| :--- | :--- |
+| **[Getting Started](docs/GETTING_STARTED.md)** | Installation, authentication, and first session |
+| **[Custom Agents](docs/AGENTS.md)** | Define reusable `.md` subagent personas with tool allowlists & model overrides |
+| **[v3 Rust Plan](V3_PLAN.md)** | Vision and roadmap for the native Rust platform |
+| **[Changelog](CHANGELOG.md)** | Release history and milestones |
+| **[Contributing](CONTRIBUTING.md)** | Development setup, testing, and PR guidelines |
 
-- **Found a bug?** Open an [issue](https://github.com/Arhan-w/GoatCode/issues/new?template=bug_report.md)
-- **Have an idea?** Open a [feature request](https://github.com/Arhan-w/GoatCode/issues/new?template=feature_request.md)
-- **Want to code?** See [CONTRIBUTING.md](CONTRIBUTING.md)
+---
+
+## 🧪 Development & Testing
+
+```bash
+# Rust test suite & release build
+cargo test --manifest-path rust/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml
+
+# TypeScript type check & test suite (202 tests)
+bun install
+bun x tsc --noEmit
+bun test --timeout 30000
+```
 
 ---
 
 ## 📜 License
 
-MIT License © 2026 Arhan (Goated). See [LICENSE](LICENSE) for details.
-
----
+MIT License © 2026 [Arhan](https://github.com/Arhan-w). See [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-**[⬆ back to top](#goatcode-v350)**
+<br />
 
-Made with 🐐 by [Arhan](https://github.com/Arhan-w)
+**[⬆ Back to Top](#ibex)**
 
 </div>

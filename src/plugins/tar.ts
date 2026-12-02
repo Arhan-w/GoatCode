@@ -7,7 +7,7 @@
  * tgz installation is the extension mechanism only.
  */
 import { mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, dirname, resolve, basename } from "node:path";
+import { join, dirname, resolve, relative, isAbsolute, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 
 export class TarError extends Error {
@@ -21,8 +21,8 @@ export const MAX_DECOMPRESSED = 50_000_000;
 function parseHeader(buf: Buffer, off: number): Record<string, string | number> | null {
   if (off + 512 > buf.length) return null;
   const h = buf.subarray(off, off + 512);
-  const magic = h.subarray(257, 263).toString("ascii").trim();
-  if (magic !== "ustar" && magic !== "ustar  \0" && magic !== "") return null;
+  const magic = h.subarray(257, 263).toString("ascii").replace(/\0/g, "").trim();
+  if (magic !== "ustar" && magic !== "") return null;
   // All-zero block = end of archive
   if (h.every((b) => b === 0)) return null;
   const name = h.subarray(0, 100).toString("ascii").replace(/\0/g, "");
@@ -87,12 +87,12 @@ function readLongName(buf: Buffer, off: number): string {
   return buf.subarray(off + 512, off + 512 + sz).toString("utf8").replace(/\0/g, "");
 }
 
-/** Read the data blocks for a header of given size. Returns [data, newOff]. */
+/** Read the data blocks for a header of given size. Returns exact [data, alignedNextOff]. */
 function readData(buf: Buffer, off: number, size: number): { data: Buffer; off: number } {
-  const data = buf.subarray(off, off + Math.min(size, buf.length - off));
-  const end = off + size;
-  const pad = Math.ceil(end / 512) * 512 - end;
-  return { data: Buffer.concat([data, Buffer.alloc(Math.max(0, pad))]), off: Math.ceil(end / 512) * 512 };
+  const actualLen = Math.min(size, Math.max(0, buf.length - off));
+  const data = buf.subarray(off, off + actualLen);
+  const alignedOff = Math.ceil((off + size) / 512) * 512;
+  return { data, off: alignedOff };
 }
 
 /** Decompress gzip bytes. Bun.gunzipSync first, node:zlib fallback. */
@@ -114,37 +114,34 @@ export function extractTar(buffer: Buffer, destDir: string): { name: string; siz
   const raw = Buffer.from(buffer.length > 2 && buffer[0] === 0x1f && buffer[1] === 0x8b ? gunzipToU8(buffer) : buffer);
   if (raw.length > MAX_DECOMPRESSED) throw new TarError("decompressed payload exceeds 50MB");
 
-  mkdirSync(destDir, { recursive: true });
+  const destRoot = resolve(destDir);
+  mkdirSync(destRoot, { recursive: true });
   const out: { name: string; size: number }[] = [];
   let off = 0;
   let longName = "";
+  let paxPath = "";
   let entryCount = 0;
   const writtenPaths = new Set<string>();
   const lowerPaths = new Set<string>(); // case-collision guard on Windows
 
   while (off + 512 <= raw.length) {
     const h = parseHeader(raw, off);
-    if (!h || h.magic === "") break; // zero block = end
+    if (!h) break; // zero block = end
     off += 512;
     entryCount++;
     if (entryCount > 10000) throw new TarError("too many entries (>10000)");
 
-    const name = longName || (h.name as string);
+    const name = paxPath || longName || (h.name as string);
+    paxPath = "";
     longName = "";
     const typeflag = h.typeflag as string;
     const size = parseOctal(h.size as string);
 
-    // PAX "x" entries: path override
+    // PAX "x" / "g" entries: capture path override for the next entry
     if (typeflag === "x" || typeflag === "g") {
       const pax = readPaxEntries(raw, off - 512);
-      off = Math.ceil((off - 512 + size) / 512) * 512;
-      // If a "path=" override exists, re-apply by rewriting the entry name
-      if (pax.has("path")) {
-        // The path override affects the name used for extraction.
-        // We stored writtenPaths/lowerPaths with the original name;
-        // skip re-extraction under the overridden path for safety.
-        continue;
-      }
+      off = Math.ceil((off + size) / 512) * 512;
+      if (typeflag === "x" && pax.has("path")) paxPath = pax.get("path")!;
       continue;
     }
 
@@ -152,22 +149,26 @@ export function extractTar(buffer: Buffer, destDir: string): { name: string; siz
     if (typeflag === "L") {
       longName = readLongName(raw, off - 512);
       const lz = parseOctal(h.size as string);
-      off = Math.ceil((off - 512 + lz) / 512) * 512;
+      off = Math.ceil((off + lz) / 512) * 512;
       continue;
     }
 
     // Resolve final name
-    let entryName = name;
-    // Guard: absolute path
-    if (entryName.startsWith("/")) throw new TarError("absolute entry name rejected");
-    // Guard: drive-letter name on win32
-    if (process.platform === "win32" && /^[A-Za-z]:[\\/]/.test(entryName)) throw new TarError("drive-letter name rejected");
+    const entryName = name;
+    // Guard: absolute path or Windows drive letter
+    if (entryName.startsWith("/") || entryName.startsWith("\\")) throw new TarError("absolute entry name rejected");
+    if (/^[A-Za-z]:[\\/]/.test(entryName)) throw new TarError("drive-letter name rejected");
+    // Guard: links & special device nodes
+    if (typeflag === "1" || typeflag === "2") throw new TarError("symlinks and hardlinks not allowed");
+    if (typeflag === "3" || typeflag === "4" || typeflag === "6") throw new TarError("special device entries not allowed");
 
-    const destPath = resolve(destDir, entryName);
-    // Guard: dot-dot escape via resolve containment check
-    if (!destPath.startsWith(resolve(destDir) + "/") && destPath !== resolve(destDir)) throw new TarError("path escapes target (dot-dot)");
-    // Guard: symlinks
-    if (typeflag === "2") throw new TarError("symlinks not allowed");
+    const normalizedEntry = entryName.replaceAll("\\", "/");
+    const destPath = resolve(destRoot, normalizedEntry);
+    const rel = relative(destRoot, destPath);
+    // Guard: dot-dot escape via cross-platform relative containment check
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      throw new TarError("path escapes target (dot-dot)");
+    }
 
     // Read data
     const { data, off: newOff } = readData(raw, off, size);
@@ -178,7 +179,8 @@ export function extractTar(buffer: Buffer, destDir: string): { name: string; siz
       if (size > MAX_DECOMPRESSED) { out.push({ name: entryName, size: 0 }); continue; }
     }
 
-    const relPath = destPath.slice(destDir.length + 1);
+    const relPath = rel.replaceAll("\\", "/");
+    if (!relPath || relPath === ".") continue;
     const lowerRel = relPath.toLowerCase();
 
     // Case-collision guard
@@ -188,7 +190,7 @@ export function extractTar(buffer: Buffer, destDir: string): { name: string; siz
     lowerPaths.add(lowerRel);
     writtenPaths.add(relPath);
 
-    const fullPath = join(destDir, relPath);
+    const fullPath = destPath;
     if (typeflag === "5") {
       mkdirSync(fullPath, { recursive: true });
     } else {

@@ -261,6 +261,7 @@ export class OpenAIChatClient implements ChatClient {
 
     const res = await postJson(`${this.baseUrl}/chat/completions`, this.headers(), payload, opts.signal);
     const partial = new Map<number, { id: string; name: string; args: string }>();
+    let emittedTools = false;
     for await (const data of sseLines(res)) {
       if (data === "[DONE]") break;
       const obj = safeParse(data);
@@ -279,8 +280,14 @@ export class OpenAIChatClient implements ChatClient {
       if (obj.usage)
         yield { usage: { prompt: obj.usage.prompt_tokens ?? 0, completion: obj.usage.completion_tokens ?? 0 } };
       if (choice?.finish_reason === "tool_calls" || choice?.finish_reason === "stop") {
-        if (partial.size) yield { toolCalls: finishToolCalls(partial) };
+        if (partial.size && !emittedTools) {
+          emittedTools = true;
+          yield { toolCalls: finishToolCalls(partial) };
+        }
       }
+    }
+    if (partial.size && !emittedTools) {
+      yield { toolCalls: finishToolCalls(partial) };
     }
   }
 }

@@ -117,14 +117,40 @@ export async function runSlash(line: string, io: SlashIO): Promise<boolean> {
     case "/models": {
       const p = io.registry.get(io.cfg.provider);
       if (!p) { io.push(<Text color="#f87171">✗ unknown provider</Text>); return true; }
-      const models = p.models.length ? p.models : ["(no catalog models — type any model id)"];
+      const live = rest.includes("--live") || rest.includes("fetch");
+      let models = p.models;
+      if (live) {
+        try {
+          const cred = io.registry.resolveCredential(p.id);
+          const headers: Record<string, string> = {};
+          if (cred?.apiKey) {
+            if (p.format === "claude") { headers["x-api-key"] = cred.apiKey; headers["anthropic-version"] = "2023-06-01"; }
+            else headers["authorization"] = `Bearer ${cred.apiKey}`;
+          } else if (cred?.accessToken) {
+            headers["authorization"] = `Bearer ${cred.accessToken}`;
+          }
+          const url = `${p.baseUrl.replace(/\/+$/, "")}/models`;
+          const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+          if (res.ok) {
+            const body = await res.json() as any;
+            const list: string[] = Array.isArray(body?.data)
+              ? body.data.map((m: any) => String(m.id ?? m.name ?? "")).filter(Boolean)
+              : Array.isArray(body?.models)
+                ? body.models.map((m: any) => String(m.name ?? m.id ?? "").replace(/^models\//, "")).filter(Boolean)
+                : [];
+            if (list.length) models = [...new Set([...list, ...p.models])];
+          }
+        } catch { /* fall back to catalog */ }
+      }
+      const shown = models.length ? models : ["(no catalog models — type any model id, or try /models --live)"];
       io.push(
         <Box flexDirection="column">
-          {models.map((m) => {
+          {shown.slice(0, 40).map((m) => {
             const full = `${p.id}/${m}`;
             const cur = full === io.cfg.model;
             return <Text key={m}><Text color={cur ? "#4ade80" : undefined}>{cur ? "● " : "  "}</Text>{full}{cur ? <Text dimColor color="#7c8390">  ← current</Text> : null}</Text>;
           })}
+          {shown.length > 40 && <Text dimColor color="#7c8390">  … {shown.length - 40} more</Text>}
         </Box>,
       );
       return true;

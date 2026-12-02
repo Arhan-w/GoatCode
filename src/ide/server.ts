@@ -164,10 +164,7 @@ export async function runIde(opts: IdeOpts = {}): Promise<void> {
   // ---------- file APIs (cwd-jailed) ----------
 
   function jail(relPath: string): string {
-    const abs = resolvePath(root, relPath);
-    const rel = relative(root, abs);
-    if (rel.startsWith("..") || resolvePath(rel) === rel) throw new Error(`path escapes workspace: ${relPath}`);
-    return abs;
+    return insideRoot(root, relPath);
   }
 
   function fileTree(dir = root, depth = 0, maxDepth = 6): any[] {
@@ -200,13 +197,10 @@ export async function runIde(opts: IdeOpts = {}): Promise<void> {
     try {
       const agent = await rebuildAgent();
       if (!agent) throw new Error("no usable provider — run `goat auth <provider> --key <K>` or connect a key");
-      session.append({ role: "user", content: text });
       broadcast({ kind: "user", text });
       const expanded = buildUserContent(text, root);
-      // re-append expanded refs (deduped: buildUserContent returns the wire content)
-      session.messages.pop();
-      const turn = agent.runTurn(expanded);
       turnCtrl = new AbortController();
+      const turn = agent.runTurn(expanded, turnCtrl.signal);
       for await (const ev of turn) {
         if (ev.kind === "text") broadcast({ kind: "agent", ev });
         else if (ev.kind === "thinking") broadcast({ kind: "agent", ev });

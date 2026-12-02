@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [v2-typescript, main, master, develop]
+    branches: [v2-typescript, v3-rust, main, master, develop]
   pull_request:
-    branches: [v2-typescript, main, master, develop]
+    branches: [v2-typescript, v3-rust, main, master, develop]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   lint:
-    name: Lint & Type Check
+    name: TypeScript Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,11 +22,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: TypeScript type check
         run: bun x tsc --noEmit
-      - name: Lint (if available)
-        run: bun run lint 2>/dev/null || echo "No lint script configured"
 
   test:
-    name: Test (${{ matrix.os }})
+    name: TypeScript Tests (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -47,8 +45,26 @@ jobs:
         env:
           GOATCODE_HOME: ${{ runner.temp }}/goat-cli-test
 
+  rust:
+    name: Rust Build & Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run cargo test
+        run: cargo test --manifest-path rust/Cargo.toml
+      - name: Build release binary
+        run: cargo build --release --manifest-path rust/Cargo.toml
+      - name: Verify ibex CLI
+        run: ./rust/target/release/ibex${{ runner.os == 'Windows' && '.exe' || '' }} --version
+        shell: bash
+
   build:
-    name: Build Binary (${{ matrix.os }})
+    name: Build Bun Binary (${{ matrix.os }})
     needs: [lint, test]
     strategy:
       fail-fast: false

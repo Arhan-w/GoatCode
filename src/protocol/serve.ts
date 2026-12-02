@@ -9,7 +9,7 @@ import { buildExtraSystem, loadOutputStyle } from "../context.ts";
 import { allSkills } from "../index-shared.ts";
 import { buildUserContent } from "../refs.ts";
 import { resolveRepos, type GoatConfig } from "../config.ts";
-import { resolve as resolvePath } from "node:path";
+import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { VERSION } from "../constants.ts";
 import { tokenOk } from "./rpc.ts";
 import { ProviderRegistry } from "../providers.ts";
@@ -71,10 +71,13 @@ export async function startServe(opts: ServeOpts): Promise<ServeHandle> {
           const reqCwd = typeof p?.cwd === "string" ? p.cwd as string : cwd;
           if (!prompt) return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32602, message: "prompt is required and must be a string" }, id }));
           // cwd must be inside one of resolveRepos(cfg.repos, cwd) values or cwd itself
-          const allowed = Object.values(roots);
+          const allowed = [resolvePath(cwd), ...Object.values(roots).map((r) => resolvePath(r))];
           const resolvedReq = resolvePath(reqCwd);
-          const cwdAbs = resolvePath(cwd);
-          const okCwd = resolvedReq === cwdAbs || allowed.some((r) => resolvedReq === r || resolvedReq.startsWith(r + "/"));
+          const okCwd = allowed.some((r) => {
+            if (resolvedReq === r) return true;
+            const rel = relative(r, resolvedReq);
+            return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+          });
           if (!okCwd) return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32602, message: "cwd outside allowed roots" }, id }));
           try {
             const r = await resolveRuntime(cfg, registry);
@@ -114,7 +117,7 @@ export async function startServe(opts: ServeOpts): Promise<ServeHandle> {
               jsonrpc: "2.0", result: { text: out, session_id: session.id, model: session.model, usage: { input_tokens: session.usage.in, output_tokens: session.usage.out }, ...(cost != null ? { cost_usd: +cost.toFixed(6) } : {}) }, id,
             }));
           } catch (e: unknown) {
-            return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32603, message: (e as Error).message } }));
+            return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32603, message: (e as Error).message }, id }));
           }
         }
         return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32601, message: "Method not found" }, id }));

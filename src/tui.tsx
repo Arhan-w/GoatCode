@@ -12,7 +12,8 @@ import { Box, Static, Text, render, useApp, useInput } from "ink";
 import TextInput from "ink-text-input";
 import { CommandPalette, type Command, buildCommandList } from "./palette.tsx";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
-import { join, relative, resolve as resolvePath } from "node:path";
+import { execSync } from "node:child_process";
+import { basename, join, relative, resolve as resolvePath } from "node:path";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Agent, type AgentEvent } from "./agent.ts";
 import { COMMAND_DESC, SLASH_COMMANDS, runSlash, type SlashIO } from "./commands.tsx";
@@ -307,20 +308,21 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
       const slashCommands = (await import("./commands.tsx")).SLASH_COMMANDS;
       const commandDescs = (await import("./commands.tsx")).COMMAND_DESC;
       const { allSkills } = await import("./index-shared.ts");
-      const skills = allSkills(cfgRef.current);
+      const allSk = allSkills(cfgRef.current);
       const pluginLoader = await import("./plugins/loader.ts");
-      const pluginNames = Object.keys(pluginLoader.loadPlugins(cfgRef.current.pluginDirs.map((d) => resolvePath(process.cwd(), d))));
-      const sessions = (await import("./session.ts")).listSessions().map(s => s.id);
+      const pluginNames = pluginLoader
+        .loadPlugins(cfgRef.current.pluginDirs.map((d) => resolvePath(process.cwd(), d)))
+        .map((p) => p.manifest.name ?? basename(p.dir));
+      const sessions = (await import("./session.ts")).listSessions().map((s) => s.id);
       const pluginDescriptions = pluginNames.map((n) => ({
         name: `/plugin:${n}`,
         description: `Plugin: ${n}`,
         category: "plugin",
       }));
-      const allCommands = paletteCommands; // Will be updated after skills/plugins load
       setPaletteCommands(buildCommandList({
         slashCommands,
-        commandDescs: COMMAND_DESC,
-        skills: skills,
+        commandDescs: commandDescs,
+        skills: allSk,
         plugins: pluginDescriptions,
         sessions,
       }));
@@ -552,7 +554,7 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
               </Text>,
             );
             // inline unified diff after file mutations (from the undo snapshot)
-            if (ev.ok && (ev.tool === "edit" || ev.tool === "write")) {
+            if (ev.ok && (ev.tool === "edit" || ev.tool === "write" || ev.tool === "multiedit")) {
               const snap = agent.tools.lastSnap();
               if (snap) {
                 const lines = unifiedDiff(snap.before, snap.after);
@@ -639,6 +641,59 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
       }
     }
   }, [buildAgent, push]);
+
+  const makeSlashIO = useCallback((): SlashIO => ({
+    cfg: cfgRef.current, setCfg, registry: registryRef.current,
+    session: sessionRef.current,
+    setSession: (s) => { sessionRef.current = s; setSession(s); },
+    saveCfg: saveConfig, push, exit, mcp, skills,
+    clearAuthBanner: () => setAuthBanner(null),
+    undoTurn: () => toolsRef.current ? toolsRef.current.undoCheckpoint() : null,
+    sessionRules: () => [...sessionRules.current],
+    rewindTurn: (n) => {
+      const t = toolsRef.current;
+      const s = sessionRef.current;
+      if (!t || !s.turnMarks.length) return null;
+      const idx = Math.max(0, Math.min(n - 1, s.turnMarks.length - 1));
+      const mark = s.turnMarks[idx];
+      const res = t.rewindTo(idx);
+      if (!res) return null;
+      s.messages = s.messages.slice(0, mark);
+      s.turnMarks = s.turnMarks.slice(0, idx);
+      s.save();
+      return { files: res.files, msgs: s.messages.length };
+    },
+    backgroundTasks: () => toolsRef.current?.backgroundTasks() ?? [],
+    setMode: (m) => {
+      setMode(m);
+      setCfg((c) => ({ ...c, autoApprove: m === "bypass" }));
+      const tk = toolsRef.current;
+      if (tk) { tk.autoApprove = m === "bypass"; tk.goat = m === "bypass"; tk.readonly = m === "plan"; }
+    },
+    reloadPlugins: () => {
+      const pl = loadPlugins(cfgRef.current.pluginDirs.map((d) => resolvePath(process.cwd(), d)));
+      const fromPlugins = pluginSkills(pl);
+      const native = loadSkills(
+        join(appDir(), "skills"),
+        join(process.cwd(), "skills"),
+        join(process.cwd(), ".claude", "skills"),
+      );
+      const names = new Set(native.map((s) => s.name));
+      setSkills([...native, ...fromPlugins.filter((s) => !names.has(s.name))]);
+      return native.length + fromPlugins.length;
+    },
+    runTurn,
+    sessionSnaps: () => (toolsRef.current?.allSnaps() ?? []).map((s) => ({ path: s.path, before: s.before, after: s.after })),
+    customAgents: () => loadCustomAgents(...agentDirs(sessionRef.current.cwd)).map((a) => ({ name: a.name, description: a.description, tools: a.tools })),
+    compactNow: async () => {
+      const agent = await buildAgent();
+      if (!agent) return "compact failed — no usable client";
+      const r = await agent.compactNow();
+      if (r.folded === 0) return "already compacted — nothing older to fold";
+      return `summarized ${r.folded} older messages${r.model ? " with the model" : " (deterministic digest fallback)"} — context rebuilt`;
+    },
+    collab: collabRef.current,
+  }), [buildAgent, exit, mcp, push, runTurn, skills]);
 
   const submit = useCallback((raw: string) => {
     const text = raw.trim();
@@ -742,63 +797,11 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
       }
     }
     if (text.startsWith("/")) {
-      const io: SlashIO = {
-        cfg: cfgRef.current, setCfg, registry: registryRef.current,
-        session: sessionRef.current,
-        setSession: (s) => { sessionRef.current = s; setSession(s); },
-        saveCfg: saveConfig, push, exit, mcp, skills,
-        clearAuthBanner: () => setAuthBanner(null),
-        undoTurn: () => toolsRef.current ? toolsRef.current.undoCheckpoint() : null,
-        sessionRules: () => [...sessionRules.current],
-        rewindTurn: (n) => {
-          const t = toolsRef.current;
-          const s = sessionRef.current;
-          if (!t || !s.turnMarks.length) return null;
-          const idx = Math.max(0, Math.min(n - 1, s.turnMarks.length - 1));
-          const mark = s.turnMarks[idx];
-          const res = t.rewindTo(idx);
-          if (!res) return null;
-          s.messages = s.messages.slice(0, mark);
-          s.turnMarks = s.turnMarks.slice(0, idx);
-          s.save();
-          return { files: res.files, msgs: s.messages.length };
-        },
-        backgroundTasks: () => toolsRef.current?.backgroundTasks() ?? [],
-        setMode: (m) => {
-          setMode(m);
-          setCfg((c) => ({ ...c, autoApprove: m === "bypass" }));
-          const tk = toolsRef.current;
-          if (tk) { tk.autoApprove = m === "bypass"; tk.goat = m === "bypass"; tk.readonly = m === "plan"; }
-        },
-        reloadPlugins: () => {
-          const pl = loadPlugins(cfgRef.current.pluginDirs.map((d) => resolvePath(process.cwd(), d)));
-          const fromPlugins = pluginSkills(pl);
-          const native = loadSkills(
-            join(appDir(), "skills"),
-            join(process.cwd(), "skills"),
-            join(process.cwd(), ".claude", "skills"),
-          );
-          const names = new Set(native.map((s) => s.name));
-          setSkills([...native, ...fromPlugins.filter((s) => !names.has(s.name))]);
-          return native.length + fromPlugins.length;
-        },
-        runTurn,
-        sessionSnaps: () => (toolsRef.current?.allSnaps() ?? []).map((s) => ({ path: s.path, before: s.before, after: s.after })),
-        customAgents: () => loadCustomAgents(...agentDirs(sessionRef.current.cwd)).map((a) => ({ name: a.name, description: a.description, tools: a.tools })),
-        compactNow: async () => {
-          const agent = await buildAgent();
-          if (!agent) return "compact failed — no usable client";
-          const r = await agent.compactNow();
-          if (r.folded === 0) return "already compacted — nothing older to fold";
-          return `summarized ${r.folded} older messages${r.model ? " with the model" : " (deterministic digest fallback)"} — context rebuilt`;
-        },
-        collab: collabRef.current,
-      };
-      runSlash(text, io);
+      runSlash(text, makeSlashIO());
       return;
     }
     void runTurn(expanded);
-  }, [thinking, push, mcp, skills, exit, runTurn, completions, compSel, pasted]);
+  }, [thinking, push, skills, runTurn, completions, compSel, pasted, makeSlashIO]);
   submitRef.current = submit;
 
   const cycleMode = useCallback(() => {
@@ -829,22 +832,21 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
   // keyboard handling
   useInput((ch, k) => {
     if (perm) {
+      const resolvePerm = (choice: number) => {
+        if (choice === 1) {
+          sessionRules.current.add(perm.tool);
+          if (perm.tool === "write" || perm.tool === "edit" || perm.tool === "multiedit") setMode("acceptEdits");
+        }
+        perm.resolve(choice < 2);
+        setPerm(null);
+        nextPerm();
+      };
       if (k.upArrow) setPermSel((s) => (s + 2) % 3);
       else if (k.downArrow) setPermSel((s) => (s + 1) % 3);
-      else if (k.return) {
-        if (permSel === 1) {
-          // "yes, allow all this session" -> remember a rule for this tool
-          sessionRules.current.add(perm.tool);
-          if (perm.tool === "write" || perm.tool === "edit") setMode("acceptEdits");
-        }
-        perm.resolve(permSel < 2);
-        setPerm(null);
-        nextPerm();
-      } else if (k.escape || ch === "n") {
-        perm.resolve(false);
-        setPerm(null);
-        nextPerm();
-      }
+      else if (k.return) resolvePerm(permSel);
+      else if (ch === "1" || ch === "y" || ch === "Y") resolvePerm(0);
+      else if (ch === "2" || ch === "a" || ch === "A") resolvePerm(1);
+      else if (k.escape || ch === "3" || ch === "n" || ch === "N") resolvePerm(2);
       return;
     }
     if (k.ctrl && ch === "c") {
@@ -1063,20 +1065,21 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
           {statusLines.map((l, i) => <Text key={i} dimColor color={DIM}>{l}</Text>)}
         </Box>
       ) : (
-        <Box paddingLeft={1}>
+        <Box paddingLeft={1} flexDirection="column">
           <Text dimColor color={DIM}>
             <Text color={modeColor(mode)}>{MODE_LABEL[mode]}</Text>
-            <Text dimColor color={DIM}>  (shift+tab to cycle)</Text>
             <Text dimColor color={DIM}>  ·  </Text>
-            <Text color={cfg.model.startsWith("anthropic") || cfg.model.startsWith("claude") ? GREEN : DIM}>{cfg.model}</Text>
+            <Text color={cfg.model.startsWith("anthropic") || cfg.model.startsWith("claude") ? GREEN : ACCENT}>{cfg.model}</Text>
             <Text dimColor color={DIM}>  │  </Text>
             <Text color={DIM}>{shortPath(session.cwd)}</Text>
-            <Text dimColor color={DIM}>  ·  </Text>
             {(() => {
               const pct = contextPct(cfg.modelId, ctxTok, cfg.contextWindow);
               if (pct == null) return null;
-              const c = pct > 0.9 ? RED : pct > 0.7 ? "#facc15" : DIM;
-              return <Text color={c}>{`ctx ${Math.round(pct * 100)}%`}</Text>;
+              const clamped = Math.max(0, Math.min(1, pct));
+              const filled = Math.round(clamped * 8);
+              const bar = "█".repeat(filled) + "░".repeat(8 - filled);
+              const c = clamped > 0.9 ? RED : clamped > 0.7 ? "#facc15" : GREEN;
+              return <Text color={c}>{`  ·  [${bar}] ${Math.round(clamped * 100)}%`}</Text>;
             })()}
             {(() => {
               const usd = costUsd(cfg.model, session.usage);
@@ -1089,7 +1092,7 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
           </Text>
           <Text dimColor color={DIM}>
             <Text color={ACCENT}>/help</Text>
-            <Text dimColor color={DIM}> · ctrl+t tasks · ctrl+j verbose · /undo · ⌘P commands</Text>
+            <Text dimColor color={DIM}> · shift+tab mode · ctrl+t tasks · ctrl+j verbose · /undo · ctrl+p commands</Text>
           </Text>
         </Box>
       )}
@@ -1098,26 +1101,10 @@ function App({ initialCfg, resume }: { initialCfg: GoatConfig; resume?: string }
         <CommandPalette
           commands={paletteCommands}
           onSelect={(cmd: Command) => {
-            if (cmd.name.startsWith("/")) {
-              const line = cmd.name.slice(1);
-              const io: any = {
-                cfg: cfgRef.current,
-                push: (n: any) => setLines((prev) => [...prev, <Box key={lineKey.current++}>{n}</Box>]),
-                exit: () => setIsPaletteOpen(false),
-                session: session,
-                skills: [],
-                setMode: (m: any) => setMode(m),
-                reloadPlugins: () => 0,
-                collab: collabRef.current,
-                runTurn: async (text: any) => {},
-                sessionRules: () => [],
-                undoTurn: () => null,
-                sessionSnaps: () => (toolsRef.current?.allSnaps() ?? []).map((s) => ({ path: s.path, before: s.before, after: s.after })),
-                customAgents: () => loadCustomAgents(...agentDirs(sessionRef.current.cwd)).map((a) => ({ name: a.name, description: a.description, tools: a.tools })),
-              };
-              runSlash(line, io);
-            }
             setIsPaletteOpen(false);
+            if (cmd.name.startsWith("/")) {
+              void runSlash(cmd.name, makeSlashIO());
+            }
           }}
           onClose={() => setIsPaletteOpen(false)}
         />
@@ -1164,8 +1151,18 @@ function PlanPanel({ todos }: { todos: Todo[] }) {
   );
 }
 
+function gitBranchOf(cwd: string): string | null {
+  try {
+    const out = execSync("git rev-parse --abbrev-ref HEAD", { cwd, stdio: ["ignore", "pipe", "ignore"], timeout: 1200 })
+      .toString("utf8").trim();
+    return out || null;
+  } catch {
+    return null;
+  }
+}
+
 function Welcome({ cfg, cwd }: { cfg: GoatConfig; cwd: string }) {
-  const goat = [
+  const mark = [
     "███            ███",
     "███▄          ▄███",
     "▀███▄ ▄▄▄▄▄▄ ▄███▀",
@@ -1176,39 +1173,40 @@ function Welcome({ cfg, cwd }: { cfg: GoatConfig; cwd: string }) {
     "     ▀██████▀",
     "        ▄▀▄",
   ];
-  const features = [
-    "180+ providers  ·  circuit breaker  ·  semantic search",
-    "/index  /find  /ultraplan  /share  /doctor  /fork",
-  ];
+  const branch = gitBranchOf(cwd);
   const tips = [
-    { key: "↑↓",  label: "history" },
-    { key: "⌘P",  label: "commands" },
-    { key: "⌘T",  label: "tasks" },
-    { key: "esc",  label: "abort" },
-    { key: "⌘O",  label: "mode" },
-    { key: "shift+tab",  label: "mode" },
+    { key: "↑↓", label: "history" },
+    { key: "ctrl+p", label: "palette" },
+    { key: "ctrl+t", label: "tasks" },
+    { key: "shift+tab", label: "mode" },
+    { key: "esc", label: "interrupt" },
   ];
   return (
     <Box flexDirection="column" marginBottom={1}>
-      <Text>
-        <Text color={ACCENT}>{goat.map((l, i) => l + "\n").join("")}</Text>
-        <Text color={ACCENT} bold>  GoatCode</Text>
-        <Text dimColor color={DIM}>  v{VERSION}  ·  every provider, one terminal</Text>
-      </Text>
-      <Text dimColor color={DIM}>  model {cfg.model}</Text>
-      <Text dimColor color={DIM}>  path  {shortPath(cwd)}</Text>
-      <Text> </Text>
-      {features.map((f, i) => (
-        <Text key={i} dimColor color={DIM}>  ──  {f}</Text>
-      ))}
+      <Box flexDirection="row">
+        <Box flexDirection="column" marginRight={3}>
+          {mark.map((l, i) => <Text key={i} color={ACCENT}>{l}</Text>)}
+        </Box>
+        <Box flexDirection="column" justifyContent="center">
+          <Text>
+            <Text color={ACCENT} bold>ibex</Text>
+            <Text dimColor color={DIM}>  (GoatCode v{VERSION})  ·  every provider, one terminal</Text>
+          </Text>
+          <Text dimColor color={DIM}>model   <Text color={GREEN}>{cfg.model}</Text></Text>
+          <Text dimColor color={DIM}>path    {shortPath(cwd)}{branch ? <Text color={ACCENT}>  ({branch})</Text> : null}</Text>
+          <Text> </Text>
+          <Text dimColor color={DIM}>180+ providers · native Anthropic/OpenAI/Gemini · Monaco IDE · P2P</Text>
+          <Text dimColor color={DIM}>/index  /find  /ultraplan  /share  /doctor  /fork  /models --live</Text>
+        </Box>
+      </Box>
       <Text> </Text>
       <Box flexDirection="row">
-        <Text dimColor color={DIM}>  keys  </Text>
+        <Text dimColor color={DIM}>keys  </Text>
         {tips.map((t, i) => (
           <Text key={i} dimColor color={DIM}>
             {i > 0 ? "  " : ""}
             <Text color={ACCENT}>{t.key}</Text>
-            <Text color={DIM}> → {t.label}</Text>
+            <Text color={DIM}> {t.label}</Text>
           </Text>
         ))}
       </Box>
@@ -1222,7 +1220,7 @@ function PermDialog({ req, sel }: { req: PermRequest; sel: number }) {
   const opts = [
     "Yes",
     `Yes, and always allow ${req.tool} this session`,
-    "No, and tell GoatCode what to do differently",
+    "No, and tell the agent what to do differently",
   ];
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={ACCENT} paddingX={1} marginY={1} backgroundColor={BG_PANEL}>
@@ -1236,27 +1234,122 @@ function PermDialog({ req, sel }: { req: PermRequest; sel: number }) {
           <Text bold={i === sel}>{i + 1}. {o}</Text>
         </Text>
       ))}
-      <Text dimColor color={DIM}>  esc to cancel · ↑↓ to move</Text>
+      <Text dimColor color={DIM}>  [y/a/n or 1-3] · ↑↓ move · enter confirm · esc cancel</Text>
     </Box>
   );
 }
 
-/** Minimal markdown: bold, inline code, lists — rendered with Ink Text. */
+const CODE_KW = /\b(const|let|var|function|async|await|return|import|export|from|if|else|for|while|match|fn|pub|struct|enum|impl|trait|use|mod|crate|def|class|try|catch|throw|new|type|interface|true|false|null|None|Some|Ok|Err|self|mut)\b/g;
+
+function highlightCodeLine(line: string, baseKey: number): ReactNode[] {
+  const trimmed = line.trimStart();
+  if (trimmed.startsWith("//") || trimmed.startsWith("#") || trimmed.startsWith("--")) {
+    return [<Text key={baseKey} dimColor color={DIM}>{line}</Text>];
+  }
+  const nodes: ReactNode[] = [];
+  const tokenRe = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|\b\d+(?:\.\d+)?\b|\b(?:const|let|var|function|async|await|return|import|export|from|if|else|for|while|match|fn|pub|struct|enum|impl|trait|use|mod|crate|def|class|try|catch|throw|new|type|interface|true|false|null|None|Some|Ok|Err|self|mut)\b)/g;
+  let last = 0, m: RegExpExecArray | null, k = 0;
+  while ((m = tokenRe.exec(line))) {
+    if (m.index > last) nodes.push(<Text key={`${baseKey}-${k++}`} color="#e2e8f0">{line.slice(last, m.index)}</Text>);
+    const tok = m[0];
+    if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith("`")) {
+      nodes.push(<Text key={`${baseKey}-${k++}`} color={GREEN}>{tok}</Text>);
+    } else if (/^\d/.test(tok)) {
+      nodes.push(<Text key={`${baseKey}-${k++}`} color={YELL}>{tok}</Text>);
+    } else {
+      nodes.push(<Text key={`${baseKey}-${k++}`} color={ACCENT} bold>{tok}</Text>);
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) nodes.push(<Text key={`${baseKey}-${k++}`} color="#e2e8f0">{line.slice(last)}</Text>);
+  return nodes.length ? nodes : [<Text key={baseKey} color="#e2e8f0">{line}</Text>];
+}
+
+function renderInlineMd(ln: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let last = 0, m: RegExpExecArray | null, key = 0;
+  while ((m = re.exec(ln))) {
+    if (m.index > last) parts.push(<Text key={key++}>{ln.slice(last, m.index)}</Text>);
+    const tok = m[0];
+    if (tok.startsWith("**")) parts.push(<Text key={key++} bold>{tok.slice(2, -2)}</Text>);
+    else parts.push(<Text key={key++} color={ACCENT}>{tok.slice(1, -1)}</Text>);
+    last = m.index + tok.length;
+  }
+  if (last < ln.length) parts.push(<Text key={key++}>{ln.slice(last)}</Text>);
+  return parts;
+}
+
+/** Markdown renderer: fenced code blocks with syntax highlight, headings, quotes, lists, bold & inline code. */
 function MdText({ text }: { text: string }) {
   const out: ReactNode[] = [];
-  text.split("\n").forEach((ln, i) => {
-    const parts: ReactNode[] = [];
-    const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-    let last = 0, m: RegExpExecArray | null, key = 0;
-    while ((m = re.exec(ln))) {
-      if (m.index > last) parts.push(<Text key={key++}>{ln.slice(last, m.index)}</Text>);
-      const tok = m[0];
-      if (tok.startsWith("**")) parts.push(<Text key={key++} bold>{tok.slice(2, -2)}</Text>);
-      else parts.push(<Text key={key++} color={ACCENT}>{tok.slice(1, -1)}</Text>);
-      last = m.index + tok.length;
+  const rawLines = text.split("\n");
+  let inCode = false;
+  let codeLang = "";
+  rawLines.forEach((ln, i) => {
+    const fence = ln.match(/^```(\S*)/);
+    if (fence) {
+      if (!inCode) {
+        inCode = true;
+        codeLang = fence[1] || "code";
+        out.push(
+          <Box key={i} paddingLeft={1}>
+            <Text dimColor color={ACCENT}>┌─ {codeLang} ──────────</Text>
+          </Box>,
+        );
+      } else {
+        inCode = false;
+        codeLang = "";
+        out.push(
+          <Box key={i} paddingLeft={1}>
+            <Text dimColor color={DIM}>└────────────────</Text>
+          </Box>,
+        );
+      }
+      return;
     }
-    if (last < ln.length) parts.push(<Text key={key++}>{ln.slice(last)}</Text>);
-    out.push(<Box key={i} minHeight={1}><Text>{parts}</Text></Box>);
+    if (inCode) {
+      out.push(
+        <Box key={i} paddingLeft={1} minHeight={1}>
+          <Text>
+            <Text color={DIM}>│ </Text>
+            {highlightCodeLine(ln, i)}
+          </Text>
+        </Box>,
+      );
+      return;
+    }
+    const heading = ln.match(/^(#{1,3})\s+(.*)$/);
+    if (heading) {
+      out.push(
+        <Box key={i} minHeight={1}>
+          <Text color={heading[1].length === 1 ? ACCENT : "#e2e8f0"} bold>{heading[2]}</Text>
+        </Box>,
+      );
+      return;
+    }
+    if (/^(-{3,}|\*{3,})$/.test(ln.trim())) {
+      out.push(<Box key={i}><Text dimColor color={DIM}>────────────────────────</Text></Box>);
+      return;
+    }
+    if (ln.startsWith("> ")) {
+      out.push(
+        <Box key={i} minHeight={1}>
+          <Text><Text color={ACCENT}>▎ </Text><Text dimColor color={DIM}>{renderInlineMd(ln.slice(2))}</Text></Text>
+        </Box>,
+      );
+      return;
+    }
+    const bullet = ln.match(/^(\s*)[-*]\s+(.*)$/);
+    if (bullet) {
+      out.push(
+        <Box key={i} minHeight={1}>
+          <Text>{bullet[1]}<Text color={ACCENT}>• </Text>{renderInlineMd(bullet[2])}</Text>
+        </Box>,
+      );
+      return;
+    }
+    out.push(<Box key={i} minHeight={1}><Text>{renderInlineMd(ln)}</Text></Box>);
   });
   return <Box flexDirection="column">{out}</Box>;
 }

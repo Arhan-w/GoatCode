@@ -395,20 +395,21 @@ export class Agent {
       const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, this.requestTimeoutMs);
       const onUserAbort = () => ctrl.abort();
       signal?.addEventListener("abort", onUserAbort);
+      const specs = this.tools.specs().filter((s) => !this.disallowedTools.has(s.name));
       try {
-        const specs = this.tools.specs().filter((s) => !this.disallowedTools.has(s.name));
-      for await (const ev of this.streamOnce(ctrl.signal, specs)) {
+        for await (const ev of this.streamOnce(ctrl.signal, specs)) {
           if (ev.kind === "text" || ev.kind === "thinking" || ev.kind === "tool_calls") sawContent = true;
           yield ev;
         }
         return;
       } catch (e: any) {
+        if (timedOut && !signal?.aborted) {
+          e = new Error(`request timed out after ${Math.round(this.requestTimeoutMs / 1000)}s`);
+          (e as any).status = 408;
+        }
         const err = e instanceof GoatError ? e : new GenericError(`${e?.name ?? "Error"}: ${e?.message ?? e}`, {
           suggestion: 'Check provider status or try a different provider'
         });
-        if (timedOut && !signal?.aborted)
-          e = new Error(`request timed out after ${Math.round(this.requestTimeoutMs / 1000)}s`);
-        if (timedOut && !signal?.aborted) (e as any).status = 408;
         const retryable = isRetryableLLMError(e) && !sawContent && attempt < this.maxAttempts && !signal?.aborted;
         if (!retryable) {
           // Primary is out of retries (or hit a hard error like quota/auth).
@@ -427,8 +428,12 @@ export class Agent {
               if (this.isCircuitOpen(fbProvider)) {
                 continue;
               }
+              const fbCtrl = new AbortController();
+              const fbTimer = setTimeout(() => fbCtrl.abort(), this.requestTimeoutMs);
+              const onFbAbort = () => fbCtrl.abort();
+              signal?.addEventListener("abort", onFbAbort);
               try {
-                for await (const ev of this.streamOnce(signal, undefined, fb.client, fb.model)) {
+                for await (const ev of this.streamOnce(fbCtrl.signal, specs, fb.client, fb.model)) {
                   if (ev.kind === "text" || ev.kind === "thinking" || ev.kind === "tool_calls") {
                     if (!switched) {
                       switched = true;
@@ -450,6 +455,9 @@ export class Agent {
                   return;
                 }
                 /* this fallback failed pre-content — try the next */
+              } finally {
+                clearTimeout(fbTimer);
+                signal?.removeEventListener("abort", onFbAbort);
               }
             }
             if (switched) return;

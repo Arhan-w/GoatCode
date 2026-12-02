@@ -149,6 +149,11 @@ function install(cb) {
 }
 
 if (require.main === module) {
+  const isSourceCheckout = fs.existsSync(path.join(__dirname, "..", "..", "src", "index.ts"));
+  if (isSourceCheckout && !process.env.GOAT_INSTALL_BINARY) {
+    console.log("[goatcode] local source checkout detected — skipping release binary download");
+    process.exit(0);
+  }
   install((err, target) => {
     if (err) {
       // intentionally quiet-ish: the launcher retries on first run

@@ -2269,3 +2269,49 @@ describe("update", () => {
     delete process.env.GOAT_NO_UPDATE_CHECK;
   });
 });
+
+// ---------- security & streaming fixes ----------
+describe("tar extraction & openai flush", () => {
+  test("extractTar preserves exact file bytes without 512-byte NUL padding and blocks escapes", async () => {
+    const { extractTar, writeTarFixtures, TarError } = await import("../src/plugins/tar.ts");
+    const fs = await import("node:fs");
+    const { join } = await import("node:path");
+    const dir = join(home, "tar-ok");
+    const payload = writeTarFixtures([
+      { name: "manifest.json", content: '{"name":"demo","version":"1.0.0"}' },
+      { name: "commands/hi.md", content: "hello" },
+    ]);
+    const extracted = extractTar(payload, dir);
+    expect(extracted.length).toBe(2);
+    expect(fs.readFileSync(join(dir, "manifest.json"), "utf8")).toBe('{"name":"demo","version":"1.0.0"}');
+    expect(fs.readFileSync(join(dir, "commands", "hi.md"), "utf8")).toBe("hello");
+
+    const evil = writeTarFixtures([{ name: "../escape.txt", content: "bad" }]);
+    expect(() => extractTar(evil, join(home, "tar-bad"))).toThrow(TarError);
+  });
+
+  test("OpenAIChatClient flushes partial tool calls when stream ends without tool_calls finish_reason", async () => {
+    const { OpenAIChatClient } = await import("../src/llm.ts");
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      const sse = [
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"read","arguments":"{\\"path\\""}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":":\\"a.ts\\"}"}}]},"finish_reason":"length"}]}\n\n',
+        'data: [DONE]\n\n',
+      ].join("");
+      return new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }) as any;
+    try {
+      const c = new OpenAIChatClient("https://mock.local/v1", "k");
+      const events = [];
+      for await (const ev of c.streamChat([{ role: "user", content: "hi" }], [], { model: "m", maxTokens: 10 })) {
+        events.push(ev);
+      }
+      const tcEv = events.find((e) => e.toolCalls);
+      expect(tcEv?.toolCalls?.[0]?.name).toBe("read");
+      expect(tcEv?.toolCalls?.[0]?.arguments).toEqual({ path: "a.ts" });
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+});

@@ -1,6 +1,20 @@
 # Changelog
 
-All notable changes to GoatCode. Versions match git tags and npm releases.
+All notable changes to **Ibex** (formerly GoatCode). Versions match git tags and npm releases.
+
+## [3.6.0] - 2026-12-02
+### Added
+- **Ibex minimal brand + Native Rust core (`rust/`)** — Full Rust rewrite (`ibex` + `goat` compatibility binaries) with `ratatui` noir TUI, 4 native SSE wire clients, 183+ embedded providers, atomic JSONL sessions, multi-repo code indexer, P2P Axum WebSocket relay, JSON-RPC 2.0 server, Ed25519 signed plugin extraction, and local Monaco Web IDE server.
+- **TUI & UX upgrades** — Syntax-highlighted fenced code blocks, headings/blockquotes/lists, visual context progress bar (`[████░░░░]`), git branch header, instant `[y/a/n]` & `1-3` permission hotkeys, `multiedit` inline diffs, and live `/models --live` remote model discovery.
+- **GitHub visual showcase** — New hero banner (`docs/assets/banner.jpg`), TUI + Web IDE showcase (`docs/assets/showcase.svg`), architecture diagram (`docs/assets/architecture.svg`), and social preview (`docs/assets/social.jpg`).
+
+### Fixed
+- **Plugin `tar` extraction (`src/plugins/tar.ts`)** — Fixed Windows `ustar\0` magic header parsing, removed trailing 512-byte NUL padding corruption on extracted files, fixed cross-platform `relative()` path-traversal checks, blocked hardlinks/device nodes, and handled PAX `path=` overrides safely.
+- **`CommandPalette` (`Ctrl+P`) & plugin list in TUI (`src/tui.tsx`)** — Palette actions now share the full `SlashIO` implementation instead of no-op stubs, and plugin names map from manifest names rather than array indices.
+- **IDE abort & path jail (`src/ide/server.ts`)** — Wired `AbortController.signal` into `agent.runTurn` so the IDE Stop button cancels turns, and unified `jail()` on `insideRoot`.
+- **JSON-RPC `serve` Windows path jail (`src/protocol/serve.ts`)** — Replaced `/` prefix check with cross-platform `relative()` containment and preserved request `id` on error responses.
+- **OpenAI SSE tool call flush (`src/llm.ts`) & fallback timeouts (`src/agent.ts`)** — Flushes partial tool calls when streams end without `finish_reason: "tool_calls"`, and enforces per-attempt request timeouts on fallback providers.
+- **Doctor diagnostics (`src/doctor.ts`) & dev `postinstall`** — `checkPlugins()` reads configured plugin dirs, `checkDiskSpace()` uses `statfsSync`, and `postinstall` skips 90MB binary download inside local source checkouts.
 
 ## [3.5.0] - 2026-10-15
 ### Added
