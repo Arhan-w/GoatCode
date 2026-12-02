@@ -78,14 +78,17 @@ Most terminal coding agents force you into a single vendor, wrap only OpenAI-com
 ### Option 1 — Global Install via npm / Bun / pnpm
 
 ```bash
-# Install directly from GitHub (works immediately, exposes `ibex` + `goat`)
+# Install from npm (exposes `ibex` + `goat`)
+npm install -g ibex-cli
+
+# Or scoped package
+npm install -g @arhan-w/ibex
+
+# Or install directly from GitHub
 npm install -g git+https://github.com/Arhan-w/ibex.git
 
 # Or via Bun
-bun install -g git+https://github.com/Arhan-w/ibex.git
-
-# Once published to npm
-npm install -g ibex-cli
+bun install -g ibex-cli
 ```
 
 ### Option 2 — One-Line Shell / PowerShell Installer

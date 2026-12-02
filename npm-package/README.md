@@ -19,9 +19,11 @@
 
 ### npm / Bun
 ```bash
-npm install -g git+https://github.com/Arhan-w/ibex.git
-# or once published to npm:
 npm install -g ibex-cli
+# or scoped:
+npm install -g @arhan-w/ibex
+# or direct from GitHub:
+npm install -g git+https://github.com/Arhan-w/ibex.git
 ```
 
 ### Shell / PowerShell
