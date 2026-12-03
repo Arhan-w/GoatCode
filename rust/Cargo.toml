@@ -33,7 +33,7 @@ hex = "0.4"
 base64 = "0.22"
 flate2 = "1"
 tar = "0.4"
-ed25519-dalek = { version = "2", features = ["pkcs8", "pem"] }
+ed25519-dalek = { version = "3", features = ["pkcs8", "pem"] }
 chrono = "0.4"
 thiserror = "2"
 anyhow = "1"
