@@ -23,7 +23,7 @@ clap = { version = "4", features = ["derive", "env"] }
 ratatui = "0.29"
 crossterm = "0.28"
 axum = { version = "0.7", features = ["ws"] }
-tokio-tungstenite = "0.24"
+tokio-tungstenite = "0.30"
 futures-util = "0.3"
 regex = "1"
 globset = "0.4"
