@@ -79,7 +79,7 @@ jobs:
           cp "${{ matrix.ibex_out }}" dist-ibex/
           cp -r ide-vendor dist-ibex/
           tar -czf ${{ matrix.ibex_archive }} -C dist-ibex .
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             ${{ matrix.out }}
@@ -106,6 +106,6 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bun build src/index.ts --compile --target=${{ matrix.target }} --outfile ${{ matrix.out }}
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: ${{ matrix.out }}
